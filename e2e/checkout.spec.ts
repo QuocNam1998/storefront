@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectAccessibleAtBothWidths } from './accessible'
 import { cartFor, sql } from './db'
 import { answered, fillCheckout, placeOrder } from './shopper'
 
@@ -189,4 +190,5 @@ test('R17: when placing fails, the form and cart stay as they were and checkout 
   await expect(page.getByRole('complementary', { name: 'Tóm tắt đơn hàng' })).toContainText('1 × Kẹo dẻo trái cây')
   await expect(page.getByRole('button', { name: 'Đặt hàng' })).toBeFocused()
   expect(await ordersNamed(name)).toBe(0)
+  await expectAccessibleAtBothWidths(page)
 })

@@ -139,7 +139,10 @@ test('the shopper’s cart shows once the page has loaded, and an order arrives 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Cảm ơn ${ORDER.name}!`)
 })
 
-/** Opens each page and returns the console errors and warnings, leaving out the browser's report of a 404 page. */
+/**
+ * Opens each page, checks none says anything is saved in this browser (R34), and returns the console errors and
+ * warnings, leaving out the browser's report of a 404 page.
+ */
 async function consoleProblems(page: Page) {
   const problems: string[] = []
   page.on('console', (m) => {
@@ -150,15 +153,16 @@ async function consoleProblems(page: Page) {
   for (const path of PAGES) {
     await page.goto(path, { waitUntil: 'networkidle' })
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('body'), path).not.toContainText('trình duyệt này')
   }
   return problems
 }
 
-test('no page logs an error or warning with an empty browser', async ({ page }) => {
+test('R19, R34: no page logs an error or warning or mentions this browser, with an empty browser', async ({ page }) => {
   expect(await consoleProblems(page)).toEqual([])
 })
 
-test('no page logs an error or warning with a saved cart and order', async ({ page }) => {
+test('R19, R34: no page logs an error or warning or mentions this browser, with a saved cart and order', async ({ page }) => {
   await seed(page)
   expect(await consoleProblems(page)).toEqual([])
 })

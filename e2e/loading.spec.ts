@@ -1,5 +1,5 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expectAccessibleAtBothWidths } from './accessible'
 import { cartFor } from './db'
 import { CONTROL_PORT } from './db-proxy.mjs'
 import { tabTo } from './keyboard'
@@ -34,18 +34,6 @@ async function databaseBack(request: APIRequestContext, path: string) {
 const ERROR = 'Không tải được trang. Vui lòng thử lại.'
 const skeleton = (page: Page) => page.locator('[aria-busy="true"]')
 const noindex = (page: Page) => page.locator('head meta[name="robots"][content="noindex"]')
-
-async function expectAccessibleAtBothWidths(page: Page) {
-  for (const [width, height] of [
-    [390, 844],
-    [1366, 900],
-  ]) {
-    await page.setViewportSize({ width, height })
-    expect(await page.locator('html').evaluate((html) => html.scrollWidth <= html.clientWidth), `fits ${width} px`).toBe(true)
-    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
-    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
-  }
-}
 
 test.describe('R15: a database that refuses connections', () => {
   for (const [path, heading] of [

@@ -1,5 +1,5 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectAccessibleAtBothWidths } from './accessible'
 import { cartFor, resetDatabase, sql, updatePack, updateProduct } from './db'
 import { answered, fillCheckout, placeOrder } from './shopper'
 
@@ -323,8 +323,8 @@ test.describe('R8, R9, R16, R25: the cart is kept on the server', () => {
     await expect(add).toBeVisible()
     await expect(add).toBeFocused()
     await expect(cartButton(page, 0)).toBeVisible()
-    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
-    expect(violations.map((v) => v.id)).toEqual([])
+    await expectAccessibleAtBothWidths(page)
+    await expect(message).toBeVisible()
     await expect(message).toHaveCount(0, { timeout: 7000 })
   })
 
@@ -378,6 +378,7 @@ test.describe('R6: a cart line never holds more than the pack has', () => {
     await expect(note).toBeVisible()
     await expect(note).toHaveAttribute('aria-live', 'polite')
     expect(await stepper.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    await expectAccessibleAtBothWidths(page)
 
     await page.goto('/p/nuoc-suoi-tinh-khiet')
     const details = page.getByRole('main').locator('div').filter({ has: page.getByRole('heading', { level: 1 }) }).last()
@@ -413,10 +414,15 @@ test.describe('R6: a cart line never holds more than the pack has', () => {
     await page.goto('/')
     await expect(page.getByRole('complementary', { name: 'Giỏ hàng' }).getByText(LIMIT)).toHaveCount(1)
     await page.getByRole('banner').getByRole('button', { name: /Mở giỏ hàng/ }).click()
-    await expect(page.getByRole('dialog', { name: 'Giỏ hàng' }).getByText(LIMIT)).toHaveCount(1)
+    const drawer = page.getByRole('dialog', { name: 'Giỏ hàng' })
+    await expect(drawer.getByText(LIMIT)).toHaveCount(1)
+    // Wait for the drawer to finish sliding in, or its half-faded text fails the contrast check.
+    await drawer.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
+    await expectAccessibleAtBothWidths(page)
     await page.goto('/cart')
     const main = page.getByRole('main')
     await expect(main.getByText(LIMIT)).toHaveCount(1)
+    await expectAccessibleAtBothWidths(page)
     await expect(main.getByRole('group', { name: `Số lượng ${NAME}` }).getByRole('button', { name: 'Tăng số lượng' })).toBeDisabled()
     const biscuits = main.getByRole('group', { name: 'Số lượng Bánh quy bơ' })
     await biscuits.getByRole('button', { name: 'Tăng số lượng' }).click()
@@ -456,6 +462,7 @@ test.describe('R5, R7, R13, R25, R28, R29: orders are placed and read on the ser
     await fillCheckout(page)
     await placeOrder(page)
     await expect(page.getByText('Nước suối tinh khiết – Thùng 24 chai: chỉ còn 2')).toBeFocused()
+    await expectAccessibleAtBothWidths(page)
     await expect(summary(page)).toContainText('3 × Nước suối tinh khiết')
     expect(await orderCount()).toBe(0)
     expect(await stockOf('nuoc-suoi-tinh-khiet-thung-24-chai')).toBe(2)
@@ -472,6 +479,7 @@ test.describe('R5, R7, R13, R25, R28, R29: orders are placed and read on the ser
     await fillCheckout(page)
     await placeOrder(page)
     await expect(page.getByText('Nước suối tinh khiết – Thùng 24 chai: không còn bán')).toBeFocused()
+    await expectAccessibleAtBothWidths(page)
     await expect(summary(page)).not.toContainText('Thùng 24 chai')
     expect(await orderCount()).toBe(0)
   })
@@ -487,8 +495,7 @@ test.describe('R5, R7, R13, R25, R28, R29: orders are placed and read on the ser
     await expect(message).toBeFocused()
     await expect(summary(page).getByRole('definition').last()).toHaveText('26.000 ₫')
     expect(await orderCount()).toBe(0)
-    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
-    expect(violations.map((v) => v.id)).toEqual([])
+    await expectAccessibleAtBothWidths(page)
 
     await placeOrder(page)
     await expect(page).toHaveURL(/\/order\/[\w-]{22}$/)

@@ -136,10 +136,11 @@ Postgres on Neon, reached with plain SQL through `postgres` (postgres.js) from s
 | `src/lib/store.test.ts`, `src/lib/search.test.ts` | `stockLevel` (R5), and search over the fixture. |
 | `src/store/cart.test.tsx` | Actions mocked: optimistic add and revert with notice (R16), the old cart sent once then removed (R9, R13). |
 | `src/components/ProductTile.test.tsx`, `ProductImage.test.tsx` | Fixture. Stock states and the R6 message. Trusted hosts and load-error fallback (R21, R22). |
-| `src/source.test.ts` | New. No category or product name from the database appears in `src/` outside tests (R3). |
+| `src/source.test.ts` | New. No category or product name, or product description, from the database appears in `src/` outside tests, apart from the store's own description in `layout.tsx` (R3). |
 | `e2e/db.ts` | New. Test-database helpers: reset, set a pack's or product's fields by SKU or slug, put a cart behind a cookie, create the known order. |
 | `e2e/db-proxy.mjs` | New. TCP proxy with an HTTP switch for delay and down. |
 | `e2e/keyboard.ts` | New. `tabTo`, moved from `quality.spec.ts` now that `loading.spec.ts` uses it too. |
+| `e2e/accessible.ts` | New. `expectAccessibleAtBothWidths`, moved from `loading.spec.ts` now that `database.spec.ts` and `checkout.spec.ts` check each new message with it too (R18). |
 | `e2e/shopper.ts` | New. Filling checkout, placing the order and waiting for the server's answer, used by `checkout.spec.ts` and `database.spec.ts`. |
 | `e2e/global-setup.ts` | New. Reset, then create the known order. |
 | `e2e/seed.ts` | `ORDER` gets its code. `PAGES` uses `/order/<code>` and adds `/order/THY-123456` for R30. `seed()` puts the cart behind a cookie instead of localStorage. |
@@ -177,7 +178,7 @@ Postgres on Neon, reached with plain SQL through `postgres` (postgres.js) from s
   - Unit tests for totals from the server, prices and stock under concurrency, 1,000 unique numbers and copied lines. Browser tests for checkout problems, focus, double press, failure, cross-browser links, 404s, the slow not found page with 200, and the `noindex` tag on not found pages.
 
   (R7, R10, R11, R12, R13 for old links, R14, R17, R18, R25 at checkout, R28, R29, R30, R33 for not found pages, R34)
-- [ ] **9. Whole-store checks.** `src/source.test.ts` (R3). `PAGES` with the real order link and an old one. The console checks with an empty cart and with a cart and order, no `trình duyệt này` on any page in `PAGES`, the axe and width checks for every new message, and the original browser tests unchanged except where this spec changes a requirement. (R3, R18, R19, R34)
+- [x] **9. Whole-store checks.** `src/source.test.ts` (R3). `PAGES` with the real order link and an old one. The console checks with an empty cart and with a cart and order, no `trình duyệt này` on any page in `PAGES`, the axe and width checks for every new message, and the original browser tests unchanged except where this spec changes a requirement. (R3, R18, R19, R34)
 - [ ] **10. Docs.** Update `docs/architecture.md` (every section listed under Files), `CLAUDE.md`, the note on decision 0007, `README.md`, `CHANGELOG.md` and the version (`0.3.0`). (all)
 - [ ] **11. Launch (David, on Vercel and Neon).** Add Neon to the Vercel project from the Marketplace on the Free plan, with preview branching on. Deploy. The build migrates the production database to the starting catalog. Check the R1 acceptance criterion on the deployment and on the billing page. Make sure no `.env.local` anywhere holds the production address. (R1, R2)
 
@@ -187,7 +188,7 @@ Postgres on Neon, reached with plain SQL through `postgres` (postgres.js) from s
 |---|---|
 | R1 | `db.test.ts`: every table exists after migration. `/verify` on production: the deployment's `DATABASE_URL` is the Neon one, and the Vercel and Neon billing pages show no charge (manual, step 11). |
 | R2 | `db/db.test.mjs`: `reset` refuses a non-local address. CI runs every test against its own service container from empty. The Vitest and Playwright configs point at `TEST_DATABASE_URL` only. Pointing `DATABASE_URL` at a fresh local database and running `pnpm db:migrate && pnpm check` passes with no code change (`/verify`). |
-| R3 | `db.test.ts`: 3, 12, 24 and 32 rows, every pack active and sold `each`, SKUs unique with `nuoc-suoi-tinh-khiet-chai-500ml`, stock 100/5/0, empty brand, barcode, image and attributes, and the appendix check on `getCatalog()`. `src/source.test.ts`: no category or product name in `src/`. The existing browser tests pass on every page in `PAGES`. |
+| R3 | `db.test.ts`: 3, 12, 24 and 32 rows, every pack active and sold `each`, SKUs unique with `nuoc-suoi-tinh-khiet-chai-500ml`, stock 100/5/0, empty brand, barcode, image and attributes, and the appendix check on `getCatalog()`. `src/source.test.ts`: no category or product name, or product description, in `src/` apart from the store's own description. The existing browser tests pass on every page in `PAGES`. |
 | R4 | `database.spec.ts`: a price set to 6.000 ₫ shows on the product page and in search after a reload. Stock 0 shows `Hết hàng` and disables the add button on home. A renamed `Nước uống` shows in the header and on its page. A 25th product shows on `Nước uống`, in search and at `/p/<slug>`. |
 | R5 | `store.test.ts`: `stockLevel` at 11, 10, 1 and 0. `ProductTile.test.tsx`: the first pack's state. `database.spec.ts`: `Chai 500 ml` at 0 and `Thùng 24 chai` at 50, choosing `Thùng 24 chai` shows no note and adds. Ordering one leaves 49 and 0. The existing `Sắp hết hàng` and `Hết hàng` product-page tests. |
 | R6 | `database.spec.ts`: stock 5, add then + four times gives 5, + disabled and the message shown, while `Lốc 6 chai` still adds. 3 in the cart caps the product page at 2. `carts.test.ts`: `setLine` caps at stock and at 99. The existing 99 test. |
