@@ -1,6 +1,9 @@
 // The browser tests' own database, the one the built store under test reads.
 // Every browser test can read it. A test that changes it must go in database.spec.ts, which runs alone after all the
-// others, or it would change what a test running alongside it sees.
+// others, or it would change what a test running alongside it sees. A cart under a new shopper id (cartFor) is the
+// exception: no other test can see it.
+import { randomUUID } from 'node:crypto'
+import type { BrowserContext } from '@playwright/test'
 import postgres from 'postgres'
 import { reset, TEST_DATABASE_URL } from '../db/db.mjs'
 
@@ -21,8 +24,12 @@ export async function updateProduct(slug: string, fields: Row) {
   await sql`update products set ${sql(fields)} where slug = ${slug}`
 }
 
-export async function packId(sku: string): Promise<number> {
-  const [row] = await sql<{ id: number }[]>`select id from product_variants where sku = ${sku}`
-  if (!row) throw new Error(`The test database has no pack ${sku}`)
-  return row.id
+/** Gives the browser a cart on the server: a new shopper id in its cookie, holding these packs. */
+export async function cartFor(context: BrowserContext, lines: { sku: string; qty: number }[]) {
+  const shopper = randomUUID()
+  for (const { sku, qty } of lines) {
+    await sql`insert into cart_items (shopper_id, variant_id, qty) select ${shopper}, id, ${qty} from product_variants where sku = ${sku}`
+  }
+  await context.addCookies([{ name: 'thy-shopper', value: shopper, url: 'http://localhost:5173', httpOnly: true }])
+  return shopper
 }

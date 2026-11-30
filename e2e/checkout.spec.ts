@@ -1,14 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { packId } from './db'
+import { cartFor } from './db'
 
 /** Puts lines straight into the saved cart, for tests that start at checkout. */
 async function seedCart(page: Page, items: { sku: string; qty: number }[]) {
-  const lines = await Promise.all(items.map(async (i) => ({ id: await packId(i.sku), qty: i.qty })))
-  await page.goto('/')
-  await page.evaluate(
-    (saved) => localStorage.setItem('thy-store.cart', JSON.stringify(saved.map((l) => ({ key: String(l.id), packId: l.id, qty: l.qty })))),
-    lines,
-  )
+  await cartFor(page.context(), items)
   await page.goto('/checkout')
 }
 

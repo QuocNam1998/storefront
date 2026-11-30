@@ -22,6 +22,9 @@ export function amountToFreeDelivery(subtotal: number): number {
 
 export type StockLevel = 'in' | 'low' | 'out'
 
+// The most of one pack a cart line can hold.
+export const MAX_QTY = 99
+
 /** A pack with this many or fewer left is low on stock. */
 export const LOW_STOCK_LIMIT = 10
 

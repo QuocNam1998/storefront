@@ -1,118 +1,105 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Catalog, Pack, Product } from '@/data/catalog'
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useOptimistic, useState, type ReactNode } from 'react'
+import type { Pack } from '@/data/catalog'
+import { changeCart, loadCart } from '@/lib/actions'
+import type { CartLine, CartProduct } from '@/lib/carts'
+import { MAX_QTY } from '@/lib/store'
 
-// A new key, so a cart saved by the old coffee store is never read.
-const STORAGE_KEY = 'thy-store.cart'
-
-export interface CartItem {
-  key: string
-  packId: number
-  qty: number
-}
-
-export interface CartLine extends CartItem {
-  product: Product
-  pack: Pack
-  lineTotal: number
-}
+// Where the store kept the cart before it moved to the server. Read once, moved, then removed (R9).
+const OLD_CART_KEY = 'thy-store.cart'
+// How long the "couldn't update" message stays (R16).
+const NOTICE_MS = 5000
 
 interface CartContextValue {
-  /** False until the saved cart has been read, which happens once the page has loaded in the browser. */
+  /** False until the server has sent the cart, which happens once the page has loaded in the browser. */
   loaded: boolean
   lines: CartLine[]
   count: number
   subtotal: number
   isOpen: boolean
   setOpen: (open: boolean) => void
-  add: (item: Omit<CartItem, 'key'>) => void
+  add: (product: CartProduct, pack: Pack, qty: number) => void
   getQty: (packId: number) => number
-  setQty: (key: string, qty: number) => void
-  remove: (key: string) => void
+  setQty: (packId: number, qty: number) => void
+  remove: (packId: number) => void
   clear: () => void
+  /** True for a few seconds after the server couldn't save a change. */
+  notice: boolean
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
 
-export const MAX_QTY = 99
-
-export function itemKey(packId: number) {
-  return String(packId)
+interface Change {
+  product: CartProduct
+  pack: Pack
+  qty: number
 }
 
-function findPack(catalog: Catalog, packId: number) {
-  const product = catalog.products.find((p) => p.packs.some((pack) => pack.id === packId))
-  const pack = product?.packs.find((p) => p.id === packId)
-  return product && pack ? { product, pack } : undefined
+function withChange(lines: CartLine[], { product, pack, qty }: Change): CartLine[] {
+  if (qty <= 0) return lines.filter((l) => l.packId !== pack.id)
+  const line = { packId: pack.id, qty, product, pack, lineTotal: pack.price * qty }
+  if (!lines.some((l) => l.packId === pack.id)) return [...lines, line]
+  return lines.map((l) => (l.packId === pack.id ? line : l))
 }
 
-function load(catalog: Catalog): CartItem[] {
+/** The cart the previous version of the store saved in this browser, if there is one. */
+function readOldCart(): unknown {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw) as CartItem[]
-    // Drop anything that no longer matches the catalog.
-    return parsed.filter((i) => findPack(catalog, i.packId) && i.qty > 0)
+    const raw = localStorage.getItem(OLD_CART_KEY)
+    return raw ? JSON.parse(raw) : undefined
   } catch {
-    return []
+    return undefined
   }
 }
 
-/** Takes the catalog still loading. The cart stays not loaded until the catalog arrives, and if it can't be read. */
-export function CartProvider({ catalog, children }: { catalog: Promise<Catalog | null>; children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([])
-  const [known, setKnown] = useState<Catalog | null>(null)
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [saved, setSaved] = useState<CartLine[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [lines, show] = useOptimistic(saved, withChange)
   const [isOpen, setOpen] = useState(false)
+  const [notice, setNotice] = useState(false)
 
-  // Read the saved cart only once the page has loaded. The server has no saved cart, so reading it during the
-  // first render would make the page differ from the one the server sent.
+  // The server-rendered page never depends on the shopper, so the cart loads once the page has started up.
   useEffect(() => {
-    void catalog.then((loadedCatalog) => {
-      if (!loadedCatalog) return
-      setKnown(loadedCatalog)
-      setItems(load(loadedCatalog))
+    const oldCart = readOldCart()
+    void loadCart(oldCart).then((fresh) => {
+      // Removed only once the server holds it, so a failed load never loses the old cart.
+      if (oldCart !== undefined) localStorage.removeItem(OLD_CART_KEY)
+      setSaved(fresh)
       setLoaded(true)
     })
-  }, [catalog])
+  }, [])
 
   useEffect(() => {
-    // Saving before the saved cart is read would replace it with an empty one.
-    if (!loaded) return
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
-    } catch {
-      // Storage can be unavailable (private mode); the cart still works for this visit.
-    }
-  }, [items, loaded])
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(false), NOTICE_MS)
+    return () => clearTimeout(timer)
+  }, [notice])
 
-  const add = useCallback((item: Omit<CartItem, 'key'>) => {
-    const key = itemKey(item.packId)
-    setItems((prev) => {
-      const existing = prev.find((i) => i.key === key)
-      if (existing) {
-        return prev.map((i) => (i.key === key ? { ...i, qty: Math.min(MAX_QTY, i.qty + item.qty) } : i))
-      }
-      return [...prev, { ...item, key, qty: Math.min(MAX_QTY, item.qty) }]
-    })
-  }, [])
-
-  const setQty = useCallback((key: string, qty: number) => {
-    setItems((prev) =>
-      qty <= 0 ? prev.filter((i) => i.key !== key) : prev.map((i) => (i.key === key ? { ...i, qty: Math.min(MAX_QTY, qty) } : i)),
-    )
-  }, [])
-
-  const remove = useCallback((key: string) => setItems((prev) => prev.filter((i) => i.key !== key)), [])
-  const clear = useCallback(() => setItems([]), [])
+  // Shows the change at once. If the server can't save it, the cart goes back to what the server last confirmed.
+  const change = useCallback(
+    (product: CartProduct, pack: Pack, qty: number) => {
+      const next = Math.min(MAX_QTY, Math.max(0, qty))
+      startTransition(async () => {
+        show({ product, pack, qty: next })
+        try {
+          const fresh = await changeCart(pack.id, next)
+          startTransition(() => setSaved(fresh))
+        } catch {
+          setNotice(true)
+        }
+      })
+    },
+    [show],
+  )
 
   const value = useMemo<CartContextValue>(() => {
-    const lines: CartLine[] = items.flatMap((i) => {
-      const found = known && findPack(known, i.packId)
-      if (!found) return []
-      return [{ ...i, ...found, lineTotal: found.pack.price * i.qty }]
-    })
+    const line = (packId: number) => lines.find((l) => l.packId === packId)
+    const setQty = (packId: number, qty: number) => {
+      const found = line(packId)
+      if (found) change(found.product, found.pack, qty)
+    }
     return {
       loaded,
       lines,
@@ -120,13 +107,14 @@ export function CartProvider({ catalog, children }: { catalog: Promise<Catalog |
       subtotal: lines.reduce((n, l) => n + l.lineTotal, 0),
       isOpen,
       setOpen,
-      add,
-      getQty: (packId) => items.find((i) => i.key === itemKey(packId))?.qty ?? 0,
+      add: (product, pack, qty) => change(product, pack, (line(pack.id)?.qty ?? 0) + qty),
+      getQty: (packId) => line(packId)?.qty ?? 0,
       setQty,
-      remove,
-      clear,
+      remove: (packId) => setQty(packId, 0),
+      clear: () => lines.forEach((l) => change(l.product, l.pack, 0)),
+      notice,
     }
-  }, [known, loaded, items, isOpen, add, setQty, remove, clear])
+  }, [loaded, lines, isOpen, change, notice])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

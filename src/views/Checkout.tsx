@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState, type FormEvent } from 'react'
 import { OrderTotals } from '@/components/OrderTotals'
+import { CartPageSkeleton } from '@/components/Skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -11,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { newOrderId, saveOrder, type Order } from '@/lib/orders'
 import { DELIVERY_PROMISE, deliveryFee, formatPrice } from '@/lib/store'
-import { useCart, type CartLine } from '@/store/cart'
+import type { CartLine } from '@/lib/carts'
+import { useCart } from '@/store/cart'
 
 const OTHER = 'Khác'
 const PROVINCES = ['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ', OTHER]
@@ -81,7 +83,8 @@ export function Checkout() {
     return (
       <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
         <h1 className="text-3xl font-semibold sm:text-4xl">Thanh toán</h1>
-        {/* Until the saved cart is read, the page shows only its heading rather than saying the cart is empty. */}
+        {/* While the cart loads, a skeleton rather than saying the cart is empty. */}
+        {!loaded && <CartPageSkeleton />}
         {loaded && (
           <>
             <p className="mt-6 text-lg">Giỏ hàng đang trống, nên chưa có gì để thanh toán.</p>
@@ -197,7 +200,7 @@ export function Checkout() {
           <h2 className="font-semibold">Tóm tắt đơn hàng</h2>
           <ul className="mt-4 space-y-3">
             {lines.map((l) => (
-              <li key={l.key} className="flex justify-between gap-4 text-sm">
+              <li key={l.packId} className="flex justify-between gap-4 text-sm">
                 <span>
                   <span className="font-medium">
                     {l.qty} × {l.product.name}

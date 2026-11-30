@@ -12,7 +12,7 @@ export const sql = postgres(process.env.DATABASE_URL, { onnotice: false, backoff
 const GIVE_UP_MS = 10_000
 
 /** Fails once 10 seconds have passed, so a database that never answers ends in the error page, not an endless skeleton. */
-function withTimeout<T>(promise: Promise<T>): Promise<T> {
+export function withTimeout<T>(promise: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const giveUp = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(`The database gave no answer in ${GIVE_UP_MS / 1000} s`)), GIVE_UP_MS)
@@ -37,7 +37,7 @@ interface ProductRow {
   subcategory_slug: string
 }
 
-interface PackRow {
+export interface PackRow {
   id: number
   product_id: number
   label: string
@@ -49,7 +49,7 @@ interface PackRow {
   stock: number
 }
 
-function toPack(row: PackRow): Pack {
+export function toPack(row: PackRow): Pack {
   const pack: Pack = { id: row.id, label: row.label, price: row.deal_price ?? row.price, amount: row.amount, unit: row.pack_unit, stock: row.stock }
   if (row.deal_price) pack.wasPrice = row.price
   if (row.item_label) pack.itemLabel = row.item_label

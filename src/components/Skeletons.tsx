@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
+'use client'
 
-// Kept here rather than in the product grid, which runs in the browser, so the server can render the skeleton.
-export const GRID_CLASSES = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-3'
+import { useEffect, useState, type ReactNode } from 'react'
+import { GRID_CLASSES } from '@/components/ProductGrid'
+import { WAIT_MS } from '@/components/WhenReady'
+import { cn } from '@/lib/utils'
 
 function Block({ className }: { className?: string }) {
   return <div className={cn('animate-pulse rounded-lg bg-line', className)} />
@@ -61,6 +62,76 @@ export function ProductSkeleton() {
             <Block className="h-16 rounded-xl" />
           </div>
           <Block className="mt-6 h-12 rounded-xl" />
+        </div>
+      </div>
+    </Loading>
+  )
+}
+
+/** True once the cart has taken 300 ms to load, so a quicker load never flashes a skeleton (R31). */
+function useSlow(): boolean {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return slow
+}
+
+// The count, drawer, panel and bar stay quiet for screen readers, since the page around them has loaded. Only the cart
+// page and checkout, whose content is the cart, say Đang tải…
+
+/** The cart count's circle, keeping its place while the cart loads. */
+export function CountSkeleton() {
+  const slow = useSlow()
+  return <span aria-hidden="true" className={cn('block size-6 rounded-full', slow ? 'animate-pulse bg-line' : 'invisible')} />
+}
+
+function LineSkeleton() {
+  return (
+    <li className="flex items-start gap-3 py-3">
+      <Block className="size-12 shrink-0 rounded-xl" />
+      <div className="flex-1 space-y-2">
+        <Block className="h-4 w-3/4" />
+        <Block className="h-4 w-1/3" />
+      </div>
+    </li>
+  )
+}
+
+/** Cart lines in the drawer and the desktop cart panel while the cart loads. */
+export function CartLinesSkeleton() {
+  if (!useSlow()) return null
+  return (
+    <ul aria-hidden="true" className="mt-2 divide-y divide-line px-4 xl:px-0">
+      {[0, 1].map((i) => (
+        <LineSkeleton key={i} />
+      ))}
+    </ul>
+  )
+}
+
+/** The phone cart bar while the cart loads. */
+export function CartBarSkeleton() {
+  if (!useSlow()) return null
+  return <div aria-hidden="true" data-bottom-bar className="fixed inset-x-3 bottom-3 z-30 h-16 animate-pulse rounded-2xl bg-line md:hidden" />
+}
+
+/** The cart page and checkout while the cart loads: the lines, then the totals beside them. */
+export function CartPageSkeleton() {
+  if (!useSlow()) return null
+  return (
+    <Loading className="mt-8">
+      <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
+        <ul className="divide-y divide-line rounded-2xl border border-line bg-surface px-4">
+          {[0, 1, 2].map((i) => (
+            <LineSkeleton key={i} />
+          ))}
+        </ul>
+        <div className="space-y-4 rounded-2xl border border-line bg-surface p-5">
+          <Block className="h-6 w-full" />
+          <Block className="h-2 w-full" />
+          <Block className="h-12 w-full rounded-xl" />
         </div>
       </div>
     </Loading>

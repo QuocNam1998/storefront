@@ -4,6 +4,7 @@ import { BadgePercent, Search, ShoppingBasket, ShoppingCart } from 'lucide-react
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, use, useState, type FormEvent } from 'react'
+import { CountSkeleton } from '@/components/Skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { categoryLook, dealProducts, productsInCategory, subcategoryIcon, type Catalog } from '@/data/catalog'
@@ -72,12 +73,22 @@ function SearchFormFromAddress() {
 
 /** The yellow circle with the number of items in the cart. */
 export function CartCount({ count }: { count: number }) {
-  // Hidden until the saved cart is read, so it never shows a wrong count and the button around it keeps its size.
+  // Never a wrong count while the cart loads: its place is kept, and a skeleton shows if the load is slow.
   const { loaded } = useCart()
+  if (!loaded) return <CountSkeleton />
+  return <span className="grid size-6 place-items-center rounded-full bg-apricot text-sm font-bold text-ink tabular-nums">{count}</span>
+}
+
+/**
+ * Says a cart change couldn't be saved (R16). It sits just below the header, clear of the bars fixed to the bottom of a
+ * phone's screen, and screen readers hear it without losing their place.
+ */
+export function CartNotice() {
+  const { notice } = useCart()
   return (
-    <span className={cn('grid size-6 place-items-center rounded-full bg-apricot text-sm font-bold text-ink tabular-nums', !loaded && 'invisible')}>
-      {count}
-    </span>
+    <div role="status" className="pointer-events-none fixed inset-x-0 top-32 z-50 flex justify-center px-4 md:top-20">
+      {notice && <p className="rounded-xl bg-ink px-4 py-3 text-surface">Không cập nhật được giỏ hàng. Vui lòng thử lại.</p>}
+    </div>
   )
 }
 

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import { CartSheet } from '@/components/CartSheet'
-import { SiteFooter, SiteHeader } from '@/components/SiteChrome'
+import { CartNotice, SiteFooter, SiteHeader } from '@/components/SiteChrome'
 import { getCatalog } from '@/lib/db'
 import { CartProvider } from '@/store/cart'
 import { StoreNavigationTracker } from '@/views/ProductPage'
@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="vi">
       <body>
-        <CartProvider catalog={catalog}>
+        <CartProvider>
           <StoreNavigationTracker />
           {/* Leaves room under the footer on phones, so a bar fixed to the bottom of the screen never covers it. */}
           <div className="flex min-h-svh flex-col max-md:has-[[data-bottom-bar]]:pb-24">
@@ -29,6 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               Bỏ qua đến nội dung chính
             </a>
             <SiteHeader />
+            <CartNotice />
             <main id="main" className="flex-1">
               {children}
             </main>

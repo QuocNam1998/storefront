@@ -78,7 +78,7 @@ From ui-redesign:
 
 **Cart**
 
-- **R8.** The cart is kept on the server. Each browser gets a random shopper id the first time it visits, kept in a cookie, and its cart is stored under that id. Reloading, closing the browser or coming back days later shows the same cart. A different browser or device, or a browser with cleared cookies, starts with an empty cart. Items no longer in the catalog are dropped from the cart, as before.
+- **R8.** The cart is kept on the server. Each browser gets a random shopper id the first time it changes its cart (or has an old cart moved, R9), kept in a cookie, and its cart is stored under that id. *(Changed 2026-11-30: not on its first visit, because giving a browser its id makes the server draw the page again, which broke the not found page's head and cost an extra render on every first visit.)* Reloading, closing the browser or coming back days later shows the same cart. A different browser or device, or a browser with cleared cookies, starts with an empty cart. Items no longer in the catalog are dropped from the cart, as before.
 - **R9.** If a browser still has a cart saved by the previous version of the store, that cart is moved to the server the first time the browser visits, then removed from the browser. Lines for products or packs no longer in the catalog or no longer for sale are dropped, and quantities are cut down to what R6 allows. This happens once: after it, the browser stores no cart.
 
 **Orders**

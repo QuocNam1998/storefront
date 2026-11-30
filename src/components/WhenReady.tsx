@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from 'react'
 
 // Long enough that a normal load shows no skeleton, short enough that a slow one shows it quickly (R31).
-const WAIT_MS = 300
+export const WAIT_MS = 300
 
 interface Props<T> {
   data: Promise<T>

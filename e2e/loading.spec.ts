@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { cartFor } from './db'
 import { CONTROL_PORT } from './db-proxy.mjs'
 import { tabTo } from './keyboard'
 
@@ -166,4 +167,48 @@ test('R32: a database that never answers shows the product skeleton, then the er
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(ERROR, { timeout: 15_000 })
   expect(response?.status()).toBe(200)
   await expect(page.getByRole('button', { name: 'Thử lại' })).toBeVisible()
+})
+
+test.describe('R31: while the cart loads slowly, its parts show a skeleton, never 0 or an empty cart', () => {
+  /** Holds the browser's cart requests back for 2 s, so the page is ready but its cart isn't. */
+  async function slowCart(page: Page) {
+    await page.route('**/*', async (route) => {
+      if (route.request().headers()['next-action']) await new Promise((resolve) => setTimeout(resolve, 2000))
+      await route.continue()
+    })
+  }
+  const EMPTY = 'Giỏ hàng đang trống.'
+
+  test('the count, the desktop cart panel and the drawer', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await slowCart(page)
+    await page.goto('/')
+    await expect(page.getByRole('complementary', { name: 'Giỏ hàng' }).locator('.animate-pulse').first()).toBeVisible()
+    await expect(page.getByRole('banner').locator('.animate-pulse')).toBeVisible()
+    await page.getByRole('banner').getByRole('button', { name: 'Mở giỏ hàng', exact: true }).click()
+    await expect(page.getByRole('dialog').locator('.animate-pulse').first()).toBeVisible()
+    await expect(page.getByText(EMPTY)).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toContainText(EMPTY, { timeout: 5000 })
+  })
+
+  test('the phone cart bar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await cartFor(page.context(), [{ sku: 'banh-quy-bo-hop-454g', qty: 1 }])
+    await slowCart(page)
+    await page.goto('/')
+    await expect(page.locator('[data-bottom-bar].animate-pulse')).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Xem giỏ hàng, 1 món/ })).toBeVisible({ timeout: 5000 })
+  })
+
+  for (const path of ['/cart', '/checkout']) {
+    test(`${path} shows a skeleton of its lines and totals, said once`, async ({ page }) => {
+      await slowCart(page)
+      await page.goto(path)
+      await expect(skeleton(page)).toBeVisible()
+      await expect(page.getByRole('status').filter({ hasText: 'Đang tải…' })).toHaveCount(1)
+      await expect(page.getByText(/Giỏ hàng đang trống/)).toHaveCount(0)
+      await expectAccessibleAtBothWidths(page)
+      await expect(page.getByText(/Giỏ hàng đang trống/)).toBeVisible({ timeout: 5000 })
+    })
+  }
 })

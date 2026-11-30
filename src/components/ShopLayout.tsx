@@ -7,6 +7,7 @@ import { Suspense, use, type ReactNode } from 'react'
 import { CartLineRow } from '@/components/CartLineRow'
 import { FreeDeliveryProgress } from '@/components/FreeDeliveryProgress'
 import { OrderTotals } from '@/components/OrderTotals'
+import { CartBarSkeleton, CartLinesSkeleton } from '@/components/Skeletons'
 import { CartCount, navLinks } from '@/components/SiteChrome'
 import { Button } from '@/components/ui/button'
 import type { Catalog } from '@/data/catalog'
@@ -63,17 +64,18 @@ function CartPanel() {
       aria-label="Giỏ hàng"
       className="sticky top-24 hidden max-h-[calc(100svh-7rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-5 xl:block"
     >
-      {/* Until the saved cart is read, the panel shows only its heading rather than a cart that may be wrong. */}
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-xl font-semibold">Giỏ hàng</h2>
         {loaded && <span className="text-sm text-ink-soft">{count} món</span>}
       </div>
+      {/* While the cart loads, its heading and a skeleton rather than a cart that may be wrong. */}
+      {!loaded && lines.length === 0 && <CartLinesSkeleton />}
       {loaded && lines.length === 0 && <p className="mt-4 text-ink-soft">Giỏ hàng đang trống.</p>}
       {lines.length > 0 && (
         <>
           <ul className="mt-2 divide-y divide-line">
             {lines.map((line) => (
-              <CartLineRow key={line.key} line={line} />
+              <CartLineRow key={line.packId} line={line} />
             ))}
           </ul>
           <div className="mt-4">
@@ -91,7 +93,8 @@ function CartPanel() {
 
 /** On phones, once the cart has items: a bar fixed to the bottom of the screen that opens the cart page. */
 function CartBar() {
-  const { count, subtotal } = useCart()
+  const { loaded, count, subtotal } = useCart()
+  if (!loaded) return <CartBarSkeleton />
   if (count === 0) return null
   return (
     <Link

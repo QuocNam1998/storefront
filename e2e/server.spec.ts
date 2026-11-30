@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { packId, sql } from './db'
+import { cartFor, sql } from './db'
 import { ORDER, PAGES, seed } from './seed'
 
 const UNKNOWN = ['/khong-co-trang-nay', '/c/khong-co', '/p/khong-co']
@@ -113,15 +113,9 @@ test('the server never sends a cart count of 0, an empty cart or a missing order
   expect(await (await request.get(`/order/${ORDER.id}`)).text()).not.toContain('Không tìm thấy đơn hàng')
 })
 
-test('a cart and order saved before the move show once the page has loaded', async ({ page }) => {
-  const id = await packId('hat-dieu-rang-muoi-hu-250g')
-  await page.addInitScript(
-    ({ order, id }) => {
-      localStorage.setItem('thy-store.cart', JSON.stringify([{ key: String(id), packId: id, qty: 3 }]))
-      localStorage.setItem('thy-store.orders', JSON.stringify({ [order.id]: order }))
-    },
-    { order: ORDER, id },
-  )
+test('the shopper’s cart and saved order show once the page has loaded', async ({ page }) => {
+  await cartFor(page.context(), [{ sku: 'hat-dieu-rang-muoi-hu-250g', qty: 3 }])
+  await page.addInitScript((order) => localStorage.setItem('thy-store.orders', JSON.stringify({ [order.id]: order })), ORDER)
   await page.goto('/')
   await expect(page.getByRole('banner').getByRole('button', { name: 'Mở giỏ hàng, 3 món' })).toBeVisible()
   await page.goto(`/order/${ORDER.id}`)

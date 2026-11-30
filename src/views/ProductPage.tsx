@@ -108,11 +108,11 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
   const inStock = stock !== 'out'
 
   const addToCart = () => {
-    add({ packId: pack.id, qty })
+    add(product, pack, qty)
     setOpen(true)
   }
   const buyNow = () => {
-    add({ packId: pack.id, qty })
+    add(product, pack, qty)
     router.push('/checkout')
   }
 

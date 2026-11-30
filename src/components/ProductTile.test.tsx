@@ -1,9 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProductTile } from '@/components/ProductTile'
 import type { Product } from '@/data/catalog'
 import { CartProvider, useCart } from '@/store/cart'
-import { catalog, testProduct } from '@/test/catalog'
+import { resetCartServer } from '@/test/cart-server'
+import { testProduct } from '@/test/catalog'
+
+vi.mock('@/lib/actions', () => import('@/test/cart-server'))
+beforeEach(() => resetCartServer())
 
 function CartCount() {
   return <output aria-label="Số món trong giỏ">{useCart().count}</output>
@@ -12,7 +16,7 @@ function CartCount() {
 /** Renders the tile inside a cart that has finished loading. */
 async function renderTile(product: Product) {
   const view = render(
-    <CartProvider catalog={Promise.resolve(catalog)}>
+    <CartProvider>
       <ProductTile product={product} />
       <CartCount />
     </CartProvider>,

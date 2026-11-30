@@ -1,10 +1,13 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { resetDatabase, sql, updatePack, updateProduct } from './db'
+import { cartFor, resetDatabase, sql, updatePack, updateProduct } from './db'
 
 // Every test here changes the database, so each starts from the starting catalog.
 test.beforeEach(resetDatabase)
 
 const tile = (page: Page, name: string) => page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) })
+/** Waits for the server to answer the next cart change. */
+const saved = (page: Page) => page.waitForResponse((r) => r.request().method() === 'POST' && Boolean(r.request().headers()['next-action']))
 const packChoice = (page: Page) => page.getByRole('radiogroup', { name: 'Chọn loại' })
 
 /** Adds a product with one pack of 6.000 ₫ to a subcategory, at the end of the popularity order. */
@@ -179,7 +182,9 @@ test.describe('R20–R22: product images from the database', () => {
     await expect(page.getByRole('main').getByRole('img', { name: NAME })).toBeVisible()
     await page.goto('/')
     await expect(tile(page, NAME).getByRole('img', { name: NAME })).toBeVisible()
+    const answer = saved(page)
     await page.getByRole('button', { name: `Thêm ${NAME} vào giỏ` }).click()
+    await answer
     await page.goto('/cart')
     await expect(page.getByRole('main').getByRole('img', { name: NAME })).toBeVisible()
 
@@ -223,7 +228,9 @@ test.describe('R20–R22: product images from the database', () => {
       const neighbour = await tile(page, 'Nước khoáng thiên nhiên').locator('[aria-hidden="true"]').first().boundingBox()
       expect(box?.width).toBeCloseTo(neighbour?.width ?? 0, 0)
       expect(box?.height).toBeCloseTo(neighbour?.height ?? 0, 0)
+      const answer = saved(page)
       await page.getByRole('button', { name: `Thêm ${NAME} vào giỏ` }).click()
+      await answer
       await page.getByRole('button', { name: 'Mở giỏ hàng, 1 món' }).first().click()
       const drawer = page.getByRole('dialog', { name: 'Giỏ hàng' })
       await expect(placeholder(drawer)).toBeVisible()
@@ -237,4 +244,115 @@ test.describe('R20–R22: product images from the database', () => {
       expect(problems).toEqual([])
     })
   }
+})
+
+test.describe('R8, R9, R16, R25: the cart is kept on the server', () => {
+  const NAME = 'Nước suối tinh khiết'
+  const cartButton = (page: Page, count: number) => page.getByRole('banner').getByRole('button', { name: `Mở giỏ hàng, ${count} món` })
+  /** The pack ids and quantities the server holds for this browser's shopper. */
+  async function serverCart(page: Page) {
+    const shopper = (await page.context().cookies()).find((c) => c.name === 'thy-shopper')?.value ?? ''
+    return sql<{ sku: string; qty: number }[]>`
+      select v.sku, c.qty from cart_items c join product_variants v on v.id = c.variant_id where c.shopper_id = ${shopper}`
+  }
+
+  test('R8: a cart survives closing the browser, another browser starts empty, and a deleted product leaves it', async ({ browser }) => {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    await page.goto('/')
+    await expect(cartButton(page, 0)).toBeVisible()
+    const answer = saved(page)
+    await page.getByRole('button', { name: `Thêm ${NAME} vào giỏ` }).click()
+    await answer
+    await page.close()
+
+    const reopened = await context.newPage()
+    await reopened.goto('/')
+    await expect(cartButton(reopened, 1)).toBeVisible()
+
+    const other = await (await browser.newContext()).newPage()
+    await other.goto('/')
+    await expect(cartButton(other, 0)).toBeVisible()
+
+    await sql`delete from products where slug = 'nuoc-suoi-tinh-khiet'`
+    await reopened.goto('/cart')
+    await expect(reopened.getByRole('main')).toContainText('Giỏ hàng đang trống.')
+    await context.close()
+  })
+
+  test('R9: a cart saved by the previous store moves to the server once, and leaves the browser', async ({ page }) => {
+    await page.goto('/')
+    await page.evaluate(() =>
+      localStorage.setItem(
+        'thy-store.cart',
+        JSON.stringify([
+          { key: 'p09|chai-500ml', productId: 'p09', packId: 'chai-500ml', qty: 3 },
+          { key: 'p77|goi', productId: 'p77', packId: 'goi', qty: 1 },
+        ]),
+      ),
+    )
+    await page.reload()
+    await expect(cartButton(page, 3)).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem('thy-store.cart'))).toBeNull()
+    expect(await serverCart(page)).toEqual([{ sku: 'nuoc-suoi-tinh-khiet-chai-500ml', qty: 3 }])
+    await page.reload()
+    await expect(cartButton(page, 3)).toBeVisible()
+    expect(await serverCart(page)).toEqual([{ sku: 'nuoc-suoi-tinh-khiet-chai-500ml', qty: 3 }])
+  })
+
+  test('R9: a moved line is cut to what is in stock', async ({ page }) => {
+    await updatePack('nuoc-suoi-tinh-khiet-chai-500ml', { stock: 2 })
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('moved')) {
+        sessionStorage.setItem('moved', 'yes')
+        localStorage.setItem('thy-store.cart', JSON.stringify([{ key: 'p09|chai-500ml', productId: 'p09', packId: 'chai-500ml', qty: 3 }]))
+      }
+    })
+    await page.goto('/')
+    await expect(cartButton(page, 2)).toBeVisible()
+  })
+
+  test('R16, R18: a change the server refuses goes back, with a message that keeps focus on the tile', async ({ page }) => {
+    await page.goto('/')
+    await expect(cartButton(page, 0)).toBeVisible()
+    await page.route('**/*', (route) => (route.request().headers()['next-action'] ? route.abort() : route.continue()))
+    const add = page.getByRole('button', { name: `Thêm ${NAME} vào giỏ` })
+    await add.focus()
+    await page.keyboard.press('Enter')
+    const message = page.getByRole('status').filter({ hasText: 'Không cập nhật được giỏ hàng. Vui lòng thử lại.' })
+    await expect(message).toBeVisible()
+    await expect(add).toBeVisible()
+    await expect(add).toBeFocused()
+    await expect(cartButton(page, 0)).toBeVisible()
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+    expect(violations.map((v) => v.id)).toEqual([])
+    await expect(message).toHaveCount(0, { timeout: 7000 })
+  })
+
+  test('R16, R18: on a phone the message never covers the cart bar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await cartFor(page.context(), [{ sku: 'banh-quy-bo-hop-454g', qty: 1 }])
+    await page.goto('/')
+    const bar = page.getByRole('link', { name: /^Xem giỏ hàng, 1 món/ })
+    await expect(bar).toBeVisible()
+    await page.route('**/*', (route) => (route.request().headers()['next-action'] ? route.abort() : route.continue()))
+    await page.getByRole('button', { name: `Thêm ${NAME} vào giỏ` }).click()
+    const message = page.getByText('Không cập nhật được giỏ hàng. Vui lòng thử lại.')
+    await expect(message).toBeVisible()
+    const [m, b] = [await message.boundingBox(), await bar.boundingBox()]
+    expect(m && b && m.y + m.height <= b.y).toBe(true)
+    expect(await page.locator('html').evaluate((html) => html.scrollWidth <= html.clientWidth)).toBe(true)
+  })
+
+  test('R25: a pack no longer for sale leaves the cart', async ({ page }) => {
+    await cartFor(page.context(), [
+      { sku: 'nuoc-suoi-tinh-khiet-chai-500ml', qty: 1 },
+      { sku: 'nuoc-suoi-tinh-khiet-thung-24-chai', qty: 1 },
+    ])
+    await updatePack('nuoc-suoi-tinh-khiet-thung-24-chai', { is_active: false })
+    await page.goto('/cart')
+    await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1)
+    await expect(page.getByRole('main')).toContainText('Chai 500 ml')
+    await expect(page.getByRole('main')).not.toContainText('Thùng 24 chai')
+  })
 })

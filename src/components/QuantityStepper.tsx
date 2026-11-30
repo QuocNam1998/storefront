@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react'
-import { MAX_QTY } from '@/store/cart'
+import { MAX_QTY } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 interface Props {
