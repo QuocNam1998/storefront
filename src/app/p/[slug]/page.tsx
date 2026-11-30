@@ -1,15 +1,19 @@
-import { products } from '@/data/catalog'
+import { notFound } from 'next/navigation'
+import { ProductSkeleton } from '@/components/Skeletons'
+import { WhenReady } from '@/components/WhenReady'
+import { getProductBySlug } from '@/data/catalog'
+import { getCatalog } from '@/lib/db'
 import { ProductPage } from '@/views/ProductPage'
-
-// Every product page is built ahead of time and any other slug is refused, so an unknown product gets the full
-// not found page from the server. Calling notFound() here would send an empty page for the browser to fill in.
-export const dynamicParams = false
-
-export function generateStaticParams() {
-  return products.map((p) => ({ slug: p.slug }))
-}
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  return <ProductPage slug={slug} />
+  return (
+    <WhenReady data={getCatalog()} fallback={<ProductSkeleton />}>
+      {(catalog) => {
+        // A product with no pack for sale isn't in the catalog, so its page is not found, like an unknown link (R25).
+        const product = getProductBySlug(catalog, slug)
+        return product ? <ProductPage catalog={catalog} product={product} /> : notFound()
+      }}
+    </WhenReady>
+  )
 }

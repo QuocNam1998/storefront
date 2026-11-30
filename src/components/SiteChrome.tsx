@@ -3,27 +3,28 @@
 import { BadgePercent, Search, ShoppingBasket, ShoppingCart } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useState, type FormEvent } from 'react'
+import { Suspense, use, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { categories, dealProducts, productsInCategory } from '@/data/catalog'
+import { categoryLook, dealProducts, productsInCategory, subcategoryIcon, type Catalog } from '@/data/catalog'
 import { DELIVERY_PROMISE, FREE_DELIVERY_RULE } from '@/lib/store'
 import { useCart } from '@/store/cart'
 import { cn } from '@/lib/utils'
 
 const STORE_NAME = 'Cửa hàng của Thy'
 
-export const NAV_LINKS = [
-  ...categories.map((c) => ({
-    to: `/c/${c.slug}`,
-    label: c.name,
-    icon: c.subcategories[0].icon,
-    tint: c.tint,
-    iconColor: c.iconColor,
-    count: productsInCategory(c.id).length,
-  })),
-  { to: '/deals', label: 'Ưu đãi', icon: BadgePercent, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: dealProducts.length },
-]
+export function navLinks(catalog: Catalog) {
+  return [
+    ...catalog.categories.map((c) => ({
+      to: `/c/${c.slug}`,
+      label: c.name,
+      icon: subcategoryIcon(c.subcategories[0]?.slug),
+      ...categoryLook(c.slug),
+      count: productsInCategory(catalog, c.slug).length,
+    })),
+    { to: '/deals', label: 'Ưu đãi', icon: BadgePercent, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: dealProducts(catalog).length },
+  ]
+}
 
 function SearchForm({ current }: { current: string }) {
   const router = useRouter()
@@ -81,12 +82,12 @@ export function CartCount({ count }: { count: number }) {
 }
 
 /** Below desktop width, the categories and deals as a row of tinted icon tiles. */
-export function CategoryIconRow() {
+export function CategoryIconRow({ catalog }: { catalog: Catalog }) {
   const pathname = usePathname()
   return (
     <nav aria-label="Danh mục" className="mb-8 xl:hidden">
       <ul className="grid grid-cols-4 gap-3">
-        {NAV_LINKS.map((link) => (
+        {navLinks(catalog).map((link) => (
           <li key={link.to}>
             <Link
               href={link.to}
@@ -138,7 +139,20 @@ export function SiteHeader() {
   )
 }
 
-export function SiteFooter() {
+function FooterLinks({ catalog }: { catalog: Promise<Catalog | null> }) {
+  const loaded = use(catalog)
+  if (!loaded) return null
+  return navLinks(loaded).map((link) => (
+    <li key={link.to}>
+      <Link className="text-ink-soft hover:text-ink hover:underline" href={link.to}>
+        {link.label}
+      </Link>
+    </li>
+  ))
+}
+
+/** Takes the catalog still loading, so the footer never holds up the page. It has no category links if the read failed. */
+export function SiteFooter({ catalog }: { catalog: Promise<Catalog | null> }) {
   return (
     <footer className="mt-24 border-t border-line bg-surface">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[2fr_1fr_1fr]">
@@ -152,13 +166,9 @@ export function SiteFooter() {
         <div>
           <p className="font-semibold">Mua sắm</p>
           <ul className="mt-3 space-y-2">
-            {NAV_LINKS.map((link) => (
-              <li key={link.to}>
-                <Link className="text-ink-soft hover:text-ink hover:underline" href={link.to}>
-                  {link.label}
-                </Link>
-              </li>
-            ))}
+            <Suspense>
+              <FooterLinks catalog={catalog} />
+            </Suspense>
           </ul>
         </div>
         <div>

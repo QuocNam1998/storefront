@@ -3,44 +3,54 @@
 import { ArrowRight, LayoutGrid } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import type { ReactNode } from 'react'
+import { Suspense, use, type ReactNode } from 'react'
 import { CartLineRow } from '@/components/CartLineRow'
 import { FreeDeliveryProgress } from '@/components/FreeDeliveryProgress'
 import { OrderTotals } from '@/components/OrderTotals'
-import { CartCount, NAV_LINKS } from '@/components/SiteChrome'
+import { CartCount, navLinks } from '@/components/SiteChrome'
 import { Button } from '@/components/ui/button'
-import { products } from '@/data/catalog'
+import type { Catalog } from '@/data/catalog'
 import { deliveryFee, formatPrice } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { useCart } from '@/store/cart'
 
-const SIDEBAR_LINKS = [
-  { to: '/', label: 'Tất cả', icon: LayoutGrid, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: products.length },
-  ...NAV_LINKS,
-]
-
-function CategorySidebar() {
+function SidebarLinks({ catalog }: { catalog: Promise<Catalog | null> }) {
   const pathname = usePathname()
+  const loaded = use(catalog)
+  if (!loaded) return null
+  const links = [
+    { to: '/', label: 'Tất cả', icon: LayoutGrid, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: loaded.products.length },
+    ...navLinks(loaded),
+  ]
+  return (
+    <ul className="mt-3 space-y-1">
+      {links.map((link) => (
+        <li key={link.to}>
+          <Link
+            href={link.to}
+            aria-current={pathname === link.to ? 'page' : undefined}
+            className="flex items-center gap-3 rounded-xl border-2 border-transparent p-2 font-semibold hover:bg-surface aria-[current=page]:border-sea aria-[current=page]:bg-surface"
+          >
+            <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', link.tint)}>
+              <link.icon aria-hidden="true" className={cn('size-5', link.iconColor)} strokeWidth={1.75} />
+            </span>
+            <span className="flex-1">{link.label}</span>
+            <span className="text-sm text-ink-soft tabular-nums">{link.count}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** It has no links if the catalog can't be read. */
+function CategorySidebar({ catalog }: { catalog: Promise<Catalog | null> }) {
   return (
     <nav aria-label="Danh mục" className="sticky top-24 hidden xl:block">
       <p className="px-2 text-sm font-semibold text-ink-soft">Danh mục</p>
-      <ul className="mt-3 space-y-1">
-        {SIDEBAR_LINKS.map((link) => (
-          <li key={link.to}>
-            <Link
-              href={link.to}
-              aria-current={pathname === link.to ? 'page' : undefined}
-              className="flex items-center gap-3 rounded-xl border-2 border-transparent p-2 font-semibold hover:bg-surface aria-[current=page]:border-sea aria-[current=page]:bg-surface"
-            >
-              <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', link.tint)}>
-                <link.icon aria-hidden="true" className={cn('size-5', link.iconColor)} strokeWidth={1.75} />
-              </span>
-              <span className="flex-1">{link.label}</span>
-              <span className="text-sm text-ink-soft tabular-nums">{link.count}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <Suspense>
+        <SidebarLinks catalog={catalog} />
+      </Suspense>
     </nav>
   )
 }
@@ -104,10 +114,10 @@ function CartBar() {
 }
 
 /** The frame around the home, category, deals and search pages: sidebar, page, cart panel, and the phone cart bar. */
-export function ShopLayout({ children }: { children: ReactNode }) {
+export function ShopLayout({ catalog, children }: { catalog: Promise<Catalog | null>; children: ReactNode }) {
   return (
     <div className="mx-auto grid max-w-7xl items-start gap-6 px-4 pt-6 sm:px-6 xl:grid-cols-[13rem_minmax(0,1fr)_20rem]">
-      <CategorySidebar />
+      <CategorySidebar catalog={catalog} />
       <div className="min-w-0">{children}</div>
       <CartPanel />
       <CartBar />

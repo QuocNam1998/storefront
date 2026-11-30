@@ -1,0 +1,169 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { CONTROL_PORT } from './db-proxy.mjs'
+import { tabTo } from './keyboard'
+
+// These tests make the store's database slow, unreachable or silent through e2e/db-proxy.mjs, so they run alone, after
+// every other test (the `database` project).
+
+type Mode = 'ok' | 'down' | 'drop' | 'hold'
+
+async function database(mode: Mode, delay = 0) {
+  await fetch(`http://localhost:${CONTROL_PORT}/?mode=${mode}&delay=${delay}`)
+}
+
+/**
+ * Loads pages until the store holds open, ready connections, then sets the delay. A new connection takes several
+ * round trips to sign in, and each would wait the delay, so without this a slow page would take far longer than asked.
+ */
+async function slowDatabase(request: APIRequestContext, delay: number) {
+  await database('ok')
+  for (let i = 0; i < 3; i++) await request.get('/')
+  await database('ok', delay)
+}
+
+test.afterEach(() => database('ok'))
+
+/** Turns the database back on and waits until the store reads it again, as a shopper would before pressing Thử lại. */
+async function databaseBack(request: APIRequestContext, path: string) {
+  await database('ok')
+  await expect.poll(async () => (await request.get(path)).status()).toBe(200)
+}
+
+const ERROR = 'Không tải được trang. Vui lòng thử lại.'
+const skeleton = (page: Page) => page.locator('[aria-busy="true"]')
+const noindex = (page: Page) => page.locator('head meta[name="robots"][content="noindex"]')
+
+async function expectAccessibleAtBothWidths(page: Page) {
+  for (const [width, height] of [
+    [390, 844],
+    [1366, 900],
+  ]) {
+    await page.setViewportSize({ width, height })
+    expect(await page.locator('html').evaluate((html) => html.scrollWidth <= html.clientWidth), `fits ${width} px`).toBe(true)
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  }
+}
+
+test.describe('R15: a database that refuses connections', () => {
+  for (const [path, heading] of [
+    ['/', 'Giao hàng trong 2 giờ'],
+    ['/c/nuoc-uong', 'Nước uống'],
+    ['/p/nuoc-suoi-tinh-khiet', 'Nước suối tinh khiết'],
+  ]) {
+    test(`${path} answers with a server error and the error page, and Thử lại loads it once the database is back`, async ({ page, request }) => {
+      await database('down')
+      const response = await page.goto(path)
+      expect(response?.status()).toBeGreaterThanOrEqual(500)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(ERROR)
+      await expect(page.getByRole('banner')).toContainText('Cửa hàng của Thy')
+      await expect(page.getByRole('contentinfo')).toContainText('Cửa hàng của Thy')
+      await expect(noindex(page).first()).toBeAttached()
+
+      await databaseBack(request, path)
+      await page.getByRole('button', { name: 'Thử lại' }).click()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
+    })
+  }
+
+  test('the error page fits both widths, passes axe, and Thử lại works from the keyboard', async ({ page, request }) => {
+    await database('down')
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(ERROR)
+    await expectAccessibleAtBothWidths(page)
+
+    await databaseBack(request, '/')
+    await tabTo(page, page.getByRole('button', { name: 'Thử lại' }))
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Giao hàng trong 2 giờ')
+  })
+})
+
+test('R15, R33: a database that answers after 2 s and then drops shows the skeleton, then the error page, with a 200', async ({ page, request }) => {
+  await slowDatabase(request, 2000)
+  await database('drop', 2000)
+  const response = await page.goto('/', { waitUntil: 'commit' })
+  await expect(skeleton(page)).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(ERROR, { timeout: 10_000 })
+  expect(response?.status()).toBe(200)
+  await expect(page.getByRole('banner')).toContainText('Cửa hàng của Thy')
+  await expect(page.getByRole('contentinfo')).toContainText('Cửa hàng của Thy')
+  await expect(page.getByRole('button', { name: 'Thử lại' })).toBeVisible()
+  await expect(noindex(page).first()).toBeAttached()
+})
+
+test.describe('R31: a page waits 300 ms, then shows a skeleton until its data arrives', () => {
+  test('the home page shows the header, footer and tile skeleton together, in the real columns, then the products', async ({ page, request }) => {
+    await slowDatabase(request, 2000)
+    await page.goto('/', { waitUntil: 'commit' })
+    await expect(skeleton(page)).toBeVisible()
+    await expect(page.getByRole('banner')).toBeVisible()
+    await expect(page.getByRole('contentinfo')).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'Đang tải…' })).toHaveCount(1)
+    // Tab can't stop on a block: there's nothing to focus inside the skeleton.
+    await expect(skeleton(page).locator('a, button, input, [tabindex]')).toHaveCount(0)
+    await expectAccessibleAtBothWidths(page)
+
+    const lefts = async (selector: string) => [...new Set((await page.locator(selector).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left))).map(Math.round))]
+    const skeletonColumns = await lefts('[aria-busy="true"] li')
+    const header = await page.getByRole('banner').boundingBox()
+    // The header and footer stay the same elements when the products replace the skeleton.
+    await page.evaluate(() => document.querySelectorAll('header, footer').forEach((el) => el.setAttribute('data-kept', '')))
+
+    await expect(page.getByRole('heading', { level: 3, name: 'Bánh quy bơ' })).toBeVisible({ timeout: 10_000 })
+    await expect(skeleton(page)).toHaveCount(0)
+    expect(await lefts('main article')).toEqual(skeletonColumns)
+    expect(await page.getByRole('banner').boundingBox()).toEqual(header)
+    await expect(page.locator('header[data-kept], footer[data-kept]')).toHaveCount(2)
+  })
+
+  test('moving to a category by its link keeps the header and shows the category skeleton', async ({ page, request }) => {
+    await page.goto('/')
+    await slowDatabase(request, 2000)
+    await page.evaluate(() => document.querySelector('header')?.setAttribute('data-kept', ''))
+    await page.getByRole('navigation', { name: 'Danh mục' }).getByRole('link', { name: /Nước uống/ }).click()
+    await expect(skeleton(page)).toBeVisible()
+    await expect(page.locator('header[data-kept]')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nước uống', { timeout: 10_000 })
+    await expect(page.locator('header[data-kept]')).toBeVisible()
+  })
+
+  test('the product page shows a skeleton of its own shape', async ({ page, request }) => {
+    await slowDatabase(request, 2000)
+    await page.goto('/p/nuoc-suoi-tinh-khiet', { waitUntil: 'commit' })
+    await expect(skeleton(page)).toBeVisible()
+    // The image and the details sit side by side on a desktop, as on the real page.
+    const blocks = skeleton(page).locator('[aria-hidden="true"] > div > *')
+    const [image, details] = [await blocks.nth(0).boundingBox(), await blocks.nth(1).boundingBox()]
+    expect(details?.x).toBeGreaterThan((image?.x ?? 0) + (image?.width ?? 0))
+    await expectAccessibleAtBothWidths(page)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nước suối tinh khiết', { timeout: 10_000 })
+  })
+
+  test('the skeleton doesn’t pulse under reduced motion', async ({ page, request }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await slowDatabase(request, 2000)
+    await page.goto('/', { waitUntil: 'commit' })
+    await expect(skeleton(page)).toBeVisible()
+    expect(await skeleton(page).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
+  })
+
+  test('a database that answers in 100 ms never shows a skeleton: the first HTML already holds the products', async ({ request }) => {
+    await slowDatabase(request, 100)
+    const html = await (await request.get('/')).text()
+    expect(html).toContain('Bánh quy bơ')
+    expect(html).not.toContain('Đang tải…')
+  })
+})
+
+test('R32: a database that never answers shows the product skeleton, then the error page after 10 s, with a 200', async ({ page, request }) => {
+  test.setTimeout(30_000)
+  await slowDatabase(request, 0)
+  await database('hold')
+  const response = await page.goto('/p/nuoc-suoi-tinh-khiet', { waitUntil: 'commit' })
+  await expect(skeleton(page)).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(ERROR, { timeout: 15_000 })
+  expect(response?.status()).toBe(200)
+  await expect(page.getByRole('button', { name: 'Thử lại' })).toBeVisible()
+})

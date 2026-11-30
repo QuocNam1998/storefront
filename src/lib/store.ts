@@ -20,6 +20,18 @@ export function amountToFreeDelivery(subtotal: number): number {
   return Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal)
 }
 
+export type StockLevel = 'in' | 'low' | 'out'
+
+/** A pack with this many or fewer left is low on stock. */
+export const LOW_STOCK_LIMIT = 10
+
+export const STOCK_TEXT: Record<StockLevel, string | null> = { in: null, low: 'Sắp hết hàng', out: 'Hết hàng' }
+
+export function stockLevel(stock: number): StockLevel {
+  if (stock <= 0) return 'out'
+  return stock <= LOW_STOCK_LIMIT ? 'low' : 'in'
+}
+
 const UNIT_PRICE_BASE: Record<Unit, number> = { g: 100, ml: 1000, item: 1 }
 
 /** Price per 100 g, per litre or per item, in whole đồng. */

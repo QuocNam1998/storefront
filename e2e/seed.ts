@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { packId } from './db'
 
 export const ORDER = {
   id: 'THY-123456',
@@ -33,8 +34,12 @@ export const PAGES = [
 
 /** Every page opens with a cart line and a saved order, so the cart, checkout and confirmation have content. */
 export async function seed(page: Page) {
-  await page.addInitScript((order) => {
-    localStorage.setItem('thy-store.cart', JSON.stringify([{ key: 'p05|hu-250g', productId: 'p05', packId: 'hu-250g', qty: 1 }]))
-    localStorage.setItem('thy-store.orders', JSON.stringify({ [order.id]: order }))
-  }, ORDER)
+  const id = await packId('hat-dieu-rang-muoi-hu-250g')
+  await page.addInitScript(
+    ({ order, id }) => {
+      localStorage.setItem('thy-store.cart', JSON.stringify([{ key: String(id), packId: id, qty: 1 }]))
+      localStorage.setItem('thy-store.orders', JSON.stringify({ [order.id]: order }))
+    },
+    { order: ORDER, id },
+  )
 }

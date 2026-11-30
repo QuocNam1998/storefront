@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { getProductBySlug, productsInCategory } from '@/data/catalog'
+import { packId, sql } from './db'
 import { ORDER, PAGES, seed } from './seed'
 
 const UNKNOWN = ['/khong-co-trang-nay', '/c/khong-co', '/p/khong-co']
@@ -16,6 +16,18 @@ test('unknown addresses, categories and products show the not found page', async
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy trang')
   }
+})
+
+test('not found pages tell search engines not to index them, and a real product page doesn’t', async ({ page }) => {
+  const noindex = page.locator('head meta[name="robots"][content="noindex"]')
+  for (const path of UNKNOWN) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy trang')
+    await expect(noindex.first(), path).toBeAttached()
+  }
+  await page.goto('/p/nuoc-suoi-tinh-khiet')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nước suối tinh khiết')
+  await expect(noindex).toHaveCount(0)
 })
 
 test('every page keeps the store title, description, icon and Vietnamese language', async ({ page }) => {
@@ -45,13 +57,13 @@ test.describe('with JavaScript turned off', () => {
   const results = (page: Page) => page.getByRole('region', { name: 'Kết quả' })
 
   test('the product page has its details, description and similar products', async ({ page }) => {
-    const product = getProductBySlug('nuoc-suoi-tinh-khiet')
+    const [product] = await sql<{ description: string }[]>`select description from products where slug = 'nuoc-suoi-tinh-khiet'`
     await page.goto('/p/nuoc-suoi-tinh-khiet')
     const main = page.getByRole('main')
     await expect(main.getByRole('heading', { level: 1 })).toHaveText('Nước suối tinh khiết')
     await expect(main).toContainText(/5\.000\s₫\s*\/\s*Chai 500 ml/)
     await expect(main).toContainText('10.000 ₫/L')
-    await expect(main).toContainText(product?.description ?? 'missing product')
+    await expect(main).toContainText(product.description)
     await expect(page.getByRole('region', { name: 'Có thể bạn cũng thích' }).getByRole('heading', { level: 3 })).toHaveCount(4)
   })
 
@@ -76,19 +88,21 @@ test.describe('with JavaScript turned off', () => {
   })
 
   test('a category arrives filtered and sorted as its address says', async ({ page }) => {
-    const expected = productsInCategory('snacks')
-      .filter((p) => p.subcategoryId === 'banh-quy-banh-gao')
-      .sort((a, b) => a.packs[0].price - b.packs[0].price)
-      .map((p) => p.name)
+    const rows = await sql<{ name: string }[]>`
+      select p.name from products p
+      join categories c on c.id = p.category_id
+      join product_variants v on v.product_id = p.id and v.position = 1
+      where c.slug = 'banh-quy-banh-gao'
+      order by coalesce(v.deal_price, v.price)`
+    const expected = rows.map((r) => r.name)
     await page.goto('/c/do-an-vat?sub=banh-quy-banh-gao&sort=price-asc')
     await expect(results(page).getByRole('heading', { level: 3 })).toHaveText(expected)
   })
 
-  test('an unknown address or product shows the not found page', async ({ page }) => {
-    for (const path of ['/khong-co-trang-nay', '/p/khong-co']) {
-      await page.goto(path)
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy trang')
-    }
+  // An unknown product or category is drawn in the browser, so only an unknown address has it with JavaScript off.
+  test('an unknown address shows the not found page', async ({ page }) => {
+    await page.goto('/khong-co-trang-nay')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy trang')
   })
 })
 
@@ -100,10 +114,14 @@ test('the server never sends a cart count of 0, an empty cart or a missing order
 })
 
 test('a cart and order saved before the move show once the page has loaded', async ({ page }) => {
-  await page.addInitScript((order) => {
-    localStorage.setItem('thy-store.cart', JSON.stringify([{ key: 'p05|hu-250g', productId: 'p05', packId: 'hu-250g', qty: 3 }]))
-    localStorage.setItem('thy-store.orders', JSON.stringify({ [order.id]: order }))
-  }, ORDER)
+  const id = await packId('hat-dieu-rang-muoi-hu-250g')
+  await page.addInitScript(
+    ({ order, id }) => {
+      localStorage.setItem('thy-store.cart', JSON.stringify([{ key: String(id), packId: id, qty: 3 }]))
+      localStorage.setItem('thy-store.orders', JSON.stringify({ [order.id]: order }))
+    },
+    { order: ORDER, id },
+  )
   await page.goto('/')
   await expect(page.getByRole('banner').getByRole('button', { name: 'Mở giỏ hàng, 3 món' })).toBeVisible()
   await page.goto(`/order/${ORDER.id}`)

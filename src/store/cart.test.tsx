@@ -2,69 +2,79 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { CartProvider, useCart } from '@/store/cart'
+import { catalog } from '@/test/catalog'
 
-const wrapper = ({ children }: { children: ReactNode }) => <CartProvider>{children}</CartProvider>
-const renderCart = () => renderHook(() => useCart(), { wrapper })
+const wrapper = ({ children }: { children: ReactNode }) => <CartProvider catalog={Promise.resolve(catalog)}>{children}</CartProvider>
 
-const bottle = { productId: 'p09', packId: 'chai-500ml' } as const
+/** The cart once it has read the catalog and the saved cart. */
+async function renderCart() {
+  const view = renderHook(() => useCart(), { wrapper })
+  await act(() => Promise.resolve())
+  return view
+}
+
+// Chai 500 ml and Lốc 6 chai of Nước suối tinh khiết.
+const BOTTLE = 11
+const SIX_PACK = 12
+const bottle = { packId: BOTTLE } as const
 
 describe('cart', () => {
-  it('adds the same product and pack to one line', () => {
-    const { result } = renderCart()
+  it('adds the same product and pack to one line', async () => {
+    const { result } = await renderCart()
     act(() => result.current.add({ ...bottle, qty: 1 }))
     act(() => result.current.add({ ...bottle, qty: 2 }))
     expect(result.current.lines).toHaveLength(1)
     expect(result.current.lines[0].qty).toBe(3)
   })
 
-  it('keeps a different pack of the same product on its own line', () => {
-    const { result } = renderCart()
+  it('keeps a different pack of the same product on its own line', async () => {
+    const { result } = await renderCart()
     act(() => result.current.add({ ...bottle, qty: 1 }))
-    act(() => result.current.add({ ...bottle, packId: 'loc-6-chai', qty: 1 }))
+    act(() => result.current.add({ packId: SIX_PACK, qty: 1 }))
     expect(result.current.lines.map((l) => l.pack.label)).toEqual(['Chai 500 ml', 'Lốc 6 chai'])
   })
 
-  it('never lets a line go above 99', () => {
-    const { result } = renderCart()
+  it('never lets a line go above 99', async () => {
+    const { result } = await renderCart()
     act(() => result.current.add({ ...bottle, qty: 98 }))
     act(() => result.current.add({ ...bottle, qty: 5 }))
     expect(result.current.lines[0].qty).toBe(99)
   })
 
-  it('gives the quantity of a product and pack, or 0 when it is not in the cart', () => {
-    const { result } = renderCart()
+  it('gives the quantity of a product and pack, or 0 when it is not in the cart', async () => {
+    const { result } = await renderCart()
     act(() => result.current.add({ ...bottle, qty: 4 }))
-    expect(result.current.getQty('p09', 'chai-500ml')).toBe(4)
-    expect(result.current.getQty('p09', 'loc-6-chai')).toBe(0)
+    expect(result.current.getQty(BOTTLE)).toBe(4)
+    expect(result.current.getQty(SIX_PACK)).toBe(0)
   })
 
-  it('is still there after the page reloads', () => {
-    const first = renderCart()
+  it('is still there after the page reloads', async () => {
+    const first = await renderCart()
     act(() => first.result.current.add({ ...bottle, qty: 2 }))
     first.unmount()
 
-    const { result } = renderCart()
+    const { result } = await renderCart()
     expect(result.current.lines).toHaveLength(1)
-    expect(result.current.lines[0]).toMatchObject({ productId: 'p09', packId: 'chai-500ml', qty: 2 })
+    expect(result.current.lines[0]).toMatchObject({ packId: BOTTLE, qty: 2 })
   })
 
-  it('drops saved items that are no longer in the catalog', () => {
+  it('drops saved items that are no longer in the catalog', async () => {
     localStorage.setItem(
       'thy-store.cart',
       JSON.stringify([
+        { key: '11', packId: 11, qty: 1 },
+        { key: '999', packId: 999, qty: 1 },
         { key: 'p09|chai-500ml', productId: 'p09', packId: 'chai-500ml', qty: 1 },
-        { key: 'retired|goi', productId: 'retired', packId: 'goi', qty: 1 },
-        { key: 'p09|thung-50', productId: 'p09', packId: 'thung-50', qty: 1 },
       ]),
     )
-    const { result } = renderCart()
-    expect(result.current.lines.map((l) => l.key)).toEqual(['p09|chai-500ml'])
+    const { result } = await renderCart()
+    expect(result.current.lines.map((l) => l.key)).toEqual(['11'])
     const saved = JSON.parse(localStorage.getItem('thy-store.cart') ?? '[]') as { key: string }[]
-    expect(saved.map((i) => i.key)).toEqual(['p09|chai-500ml'])
+    expect(saved.map((i) => i.key)).toEqual(['11'])
   })
 
-  it('reads the saved cart only after the first render, and never saves over it before then', () => {
-    const saved = JSON.stringify([{ key: 'p09|chai-500ml', productId: 'p09', packId: 'chai-500ml', qty: 2 }])
+  it('reads the saved cart only after the first render, and never saves over it before then', async () => {
+    const saved = JSON.stringify([{ key: '11', packId: 11, qty: 2 }])
     localStorage.setItem('thy-store.cart', saved)
     const seen: { loaded: boolean; count: number }[] = []
     renderHook(
@@ -75,17 +85,18 @@ describe('cart', () => {
       },
       { wrapper },
     )
+    await act(() => Promise.resolve())
     expect(seen[0]).toEqual({ loaded: false, count: 0 })
     expect(seen.at(-1)).toEqual({ loaded: true, count: 2 })
     expect(localStorage.getItem('thy-store.cart')).toBe(saved)
   })
 
-  it('ignores a cart saved by the old coffee store', () => {
+  it('ignores a cart saved by the old coffee store', async () => {
     localStorage.setItem(
       'second-crack.cart',
       JSON.stringify([{ key: 'c-guji|250g|', productId: 'c-guji', sizeId: '250g', qty: 1 }]),
     )
-    const { result } = renderCart()
+    const { result } = await renderCart()
     expect(result.current.lines).toEqual([])
   })
 })

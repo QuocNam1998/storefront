@@ -8,9 +8,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { getCategoryBySlug, productsInCategory, type Product } from '@/data/catalog'
+import { productsInCategory, type Catalog, type Category as CategoryData, type Product } from '@/data/catalog'
 import { unitPrice } from '@/lib/store'
-import { NotFound } from '@/views/NotFound'
 
 type Compare = (a: Product, b: Product) => number
 
@@ -32,18 +31,16 @@ function sortProducts(list: Product[], sortId: string): Product[] {
 }
 
 function filterProducts(list: Product[], subs: string[], inStockOnly: boolean): Product[] {
-  return list.filter((p) => (subs.length === 0 || subs.includes(p.subcategoryId)) && (!inStockOnly || p.stock !== 'out'))
+  return list.filter((p) => (subs.length === 0 || subs.includes(p.subcategorySlug)) && (!inStockOnly || p.packs[0].stock > 0))
 }
 
-export function Category({ slug }: { slug: string }) {
+export function Category({ catalog, category }: { catalog: Catalog; category: CategoryData }) {
   const params = useSearchParams()
-  const category = getCategoryBySlug(slug)
-  if (!category) return <NotFound />
 
   const subs = readList(params, 'sub')
   const inStockOnly = params.get('stock') === 'in'
   const sort = SORTS.find((s) => s.id === params.get('sort'))?.id ?? 'popular'
-  const results = sortProducts(filterProducts(productsInCategory(category.id), subs, inStockOnly), sort)
+  const results = sortProducts(filterProducts(productsInCategory(catalog, category.slug), subs, inStockOnly), sort)
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params)
@@ -57,7 +54,7 @@ export function Category({ slug }: { slug: string }) {
 
   return (
     <div>
-      <CategoryIconRow />
+      <CategoryIconRow catalog={catalog} />
       <h1 className="text-3xl font-semibold sm:text-4xl">{category.name}</h1>
 
       <div className="mt-6 space-y-4 border-b border-line pb-4">
@@ -71,7 +68,7 @@ export function Category({ slug }: { slug: string }) {
           className="flex-wrap justify-start"
         >
           {category.subcategories.map((s) => (
-            <ToggleGroupItem key={s.id} value={s.id} className="bg-surface px-3 data-[state=on]:border-sea data-[state=on]:text-sea-deep">
+            <ToggleGroupItem key={s.slug} value={s.slug} className="bg-surface px-3 data-[state=on]:border-sea data-[state=on]:text-sea-deep">
               {s.name}
             </ToggleGroupItem>
           ))}

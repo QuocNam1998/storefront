@@ -1,15 +1,14 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { getProductById, type Pack, type Product } from '@/data/catalog'
+import type { Catalog, Pack, Product } from '@/data/catalog'
 
 // A new key, so a cart saved by the old coffee store is never read.
 const STORAGE_KEY = 'thy-store.cart'
 
 export interface CartItem {
   key: string
-  productId: string
-  packId: string
+  packId: number
   qty: number
 }
 
@@ -28,7 +27,7 @@ interface CartContextValue {
   isOpen: boolean
   setOpen: (open: boolean) => void
   add: (item: Omit<CartItem, 'key'>) => void
-  getQty: (productId: string, packId: string) => number
+  getQty: (packId: number) => number
   setQty: (key: string, qty: number) => void
   remove: (key: string) => void
   clear: () => void
@@ -38,39 +37,45 @@ const CartContext = createContext<CartContextValue | null>(null)
 
 export const MAX_QTY = 99
 
-export function itemKey(productId: string, packId: string) {
-  return `${productId}|${packId}`
+export function itemKey(packId: number) {
+  return String(packId)
 }
 
-function findPack(productId: string, packId: string) {
-  const product = getProductById(productId)
+function findPack(catalog: Catalog, packId: number) {
+  const product = catalog.products.find((p) => p.packs.some((pack) => pack.id === packId))
   const pack = product?.packs.find((p) => p.id === packId)
   return product && pack ? { product, pack } : undefined
 }
 
-function load(): CartItem[] {
+function load(catalog: Catalog): CartItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as CartItem[]
     // Drop anything that no longer matches the catalog.
-    return parsed.filter((i) => findPack(i.productId, i.packId) && i.qty > 0)
+    return parsed.filter((i) => findPack(catalog, i.packId) && i.qty > 0)
   } catch {
     return []
   }
 }
 
-export function CartProvider({ children }: { children: ReactNode }) {
+/** Takes the catalog still loading. The cart stays not loaded until the catalog arrives, and if it can't be read. */
+export function CartProvider({ catalog, children }: { catalog: Promise<Catalog | null>; children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([])
+  const [known, setKnown] = useState<Catalog | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [isOpen, setOpen] = useState(false)
 
   // Read the saved cart only once the page has loaded. The server has no saved cart, so reading it during the
   // first render would make the page differ from the one the server sent.
   useEffect(() => {
-    setItems(load())
-    setLoaded(true)
-  }, [])
+    void catalog.then((loadedCatalog) => {
+      if (!loadedCatalog) return
+      setKnown(loadedCatalog)
+      setItems(load(loadedCatalog))
+      setLoaded(true)
+    })
+  }, [catalog])
 
   useEffect(() => {
     // Saving before the saved cart is read would replace it with an empty one.
@@ -83,7 +88,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, loaded])
 
   const add = useCallback((item: Omit<CartItem, 'key'>) => {
-    const key = itemKey(item.productId, item.packId)
+    const key = itemKey(item.packId)
     setItems((prev) => {
       const existing = prev.find((i) => i.key === key)
       if (existing) {
@@ -104,7 +109,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<CartContextValue>(() => {
     const lines: CartLine[] = items.flatMap((i) => {
-      const found = findPack(i.productId, i.packId)
+      const found = known && findPack(known, i.packId)
       if (!found) return []
       return [{ ...i, ...found, lineTotal: found.pack.price * i.qty }]
     })
@@ -116,12 +121,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       isOpen,
       setOpen,
       add,
-      getQty: (productId, packId) => items.find((i) => i.key === itemKey(productId, packId))?.qty ?? 0,
+      getQty: (packId) => items.find((i) => i.key === itemKey(packId))?.qty ?? 0,
       setQty,
       remove,
       clear,
     }
-  }, [loaded, items, isOpen, add, setQty, remove, clear])
+  }, [known, loaded, items, isOpen, add, setQty, remove, clear])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

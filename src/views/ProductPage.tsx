@@ -11,20 +11,19 @@ import { QuantityStepper } from '@/components/QuantityStepper'
 import { CartCount } from '@/components/SiteChrome'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { categories, getProductBySlug, similarProducts, STOCK_TEXT, type Pack, type Product } from '@/data/catalog'
-import { DELIVERY_PROMISE, FREE_DELIVERY_RULE, formatPrice, formatUnitPrice } from '@/lib/store'
+import { getCategoryBySlug, similarProducts, type Catalog, type Pack, type Product } from '@/data/catalog'
+import { DELIVERY_PROMISE, FREE_DELIVERY_RULE, formatPrice, formatUnitPrice, STOCK_TEXT, stockLevel } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { NotFound } from '@/views/NotFound'
 import { useCart } from '@/store/cart'
 
-function PackChoice({ product, pack, onChange }: { product: Product; pack: Pack; onChange: (packId: string) => void }) {
+function PackChoice({ product, pack, onChange }: { product: Product; pack: Pack; onChange: (packId: number) => void }) {
   return (
     <div className="mt-6">
       <h2 className="font-semibold">Chọn loại</h2>
       <ToggleGroup
         type="single"
-        value={pack.id}
-        onValueChange={(v) => v && onChange(v)}
+        value={String(pack.id)}
+        onValueChange={(v) => v && onChange(Number(v))}
         aria-label="Chọn loại"
         variant="outline"
         spacing={3}
@@ -33,7 +32,7 @@ function PackChoice({ product, pack, onChange }: { product: Product; pack: Pack;
         {product.packs.map((p) => (
           <ToggleGroupItem
             key={p.id}
-            value={p.id}
+            value={String(p.id)}
             className="h-auto flex-col items-start rounded-xl border-line bg-surface px-4 py-3 text-left data-[state=on]:border-sea data-[state=on]:bg-sea/10"
           >
             <span className="font-semibold">{p.label}</span>
@@ -98,21 +97,22 @@ function DeliveryCard() {
   )
 }
 
-function ProductDetail({ product }: { product: Product }) {
+function ProductDetail({ catalog, product }: { catalog: Catalog; product: Product }) {
   const { add, setOpen } = useCart()
   const router = useRouter()
   const [packId, setPackId] = useState(product.packs[0].id)
   const [qty, setQty] = useState(1)
   const pack = product.packs.find((p) => p.id === packId) ?? product.packs[0]
-  const category = categories.find((c) => c.id === product.categoryId)
-  const inStock = product.stock !== 'out'
+  const category = getCategoryBySlug(catalog, product.categorySlug)
+  const stock = stockLevel(pack.stock)
+  const inStock = stock !== 'out'
 
   const addToCart = () => {
-    add({ productId: product.id, packId: pack.id, qty })
+    add({ packId: pack.id, qty })
     setOpen(true)
   }
   const buyNow = () => {
-    add({ productId: product.id, packId: pack.id, qty })
+    add({ packId: pack.id, qty })
     router.push('/checkout')
   }
 
@@ -142,7 +142,7 @@ function ProductDetail({ product }: { product: Product }) {
             <OldPrice pack={pack} />
           </p>
           <p className="mt-1 text-sm text-ink-soft tabular-nums">{formatUnitPrice(pack)}</p>
-          {STOCK_TEXT[product.stock] && <p className="mt-2 font-medium text-ink-soft">{STOCK_TEXT[product.stock]}</p>}
+          {STOCK_TEXT[stock] && <p className="mt-2 font-medium text-ink-soft">{STOCK_TEXT[stock]}</p>}
 
           {product.packs.length > 1 && <PackChoice product={product} pack={pack} onChange={setPackId} />}
 
@@ -183,10 +183,8 @@ function ProductDetail({ product }: { product: Product }) {
   )
 }
 
-export function ProductPage({ slug }: { slug: string }) {
-  const product = getProductBySlug(slug)
-  if (!product) return <NotFound />
-  const category = categories.find((c) => c.id === product.categoryId)
+export function ProductPage({ catalog, product }: { catalog: Catalog; product: Product }) {
+  const category = getCategoryBySlug(catalog, product.categorySlug)
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
@@ -217,13 +215,13 @@ export function ProductPage({ slug }: { slug: string }) {
           </li>
         </ol>
       </nav>
-      <ProductDetail key={product.id} product={product} />
+      <ProductDetail key={product.id} catalog={catalog} product={product} />
       <section aria-labelledby="similar-products" className="mt-12">
         <h2 id="similar-products" className="text-2xl font-semibold">
           Có thể bạn cũng thích
         </h2>
         <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-5">
-          {similarProducts(product)
+          {similarProducts(catalog, product)
             .slice(0, 4)
             .map((p) => (
               <li key={p.id} className="grid">
