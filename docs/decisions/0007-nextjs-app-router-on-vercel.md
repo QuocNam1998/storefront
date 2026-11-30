@@ -32,3 +32,4 @@ The store is a browser-only React app built with Vite and React Router. Thy need
 - Moving between pages now fetches the page's data from the server, so the site is no longer free of network requests after the first load. It needs Node.js or Vercel to run, and can't be served as plain files.
 - For a shopper with a saved cart, the cart count and cart contents appear a moment after the page itself.
 - [Decision 0001](0001-vitest-and-playwright-for-tests.md) still holds, except that tests are configured in `vitest.config.ts` rather than `vite.config.ts`.
+- 2026-11-30: integrate-real-service moved the catalog to the server, in Postgres ([decisions 0008](0008-postgres-on-neon-through-vercel.md), [0009](0009-store-tables.md) and [0010](0010-wait-300-ms-then-stream-page-data.md)). It's no longer bundled into the browser's JavaScript, and every page renders per request.

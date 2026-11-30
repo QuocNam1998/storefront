@@ -179,7 +179,7 @@ Postgres on Neon, reached with plain SQL through `postgres` (postgres.js) from s
 
   (R7, R10, R11, R12, R13 for old links, R14, R17, R18, R25 at checkout, R28, R29, R30, R33 for not found pages, R34)
 - [x] **9. Whole-store checks.** `src/source.test.ts` (R3). `PAGES` with the real order link and an old one. The console checks with an empty cart and with a cart and order, no `trình duyệt này` on any page in `PAGES`, the axe and width checks for every new message, and the original browser tests unchanged except where this spec changes a requirement. (R3, R18, R19, R34)
-- [ ] **10. Docs.** Update `docs/architecture.md` (every section listed under Files), `CLAUDE.md`, the note on decision 0007, `README.md`, `CHANGELOG.md` and the version (`0.3.0`). (all)
+- [x] **10. Docs.** Update `docs/architecture.md` (every section listed under Files), `CLAUDE.md`, the note on decision 0007, `README.md`, `CHANGELOG.md` and the version (`0.3.0`). (all)
 - [ ] **11. Launch (David, on Vercel and Neon).** Add Neon to the Vercel project from the Marketplace on the Free plan, with preview branching on. Deploy. The build migrates the production database to the starting catalog. Check the R1 acceptance criterion on the deployment and on the billing page. Make sure no `.env.local` anywhere holds the production address. (R1, R2)
 
 ## Tests
