@@ -1,13 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { cartFor, resetDatabase, sql, updatePack, updateProduct } from './db'
+import { answered, fillCheckout, placeOrder } from './shopper'
 
 // Every test here changes the database, so each starts from the starting catalog.
 test.beforeEach(resetDatabase)
 
 const tile = (page: Page, name: string) => page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) })
-/** Waits for the server to answer the next cart change. */
-const saved = (page: Page) => page.waitForResponse((r) => r.request().method() === 'POST' && Boolean(r.request().headers()['next-action']))
 const packChoice = (page: Page) => page.getByRole('radiogroup', { name: 'Chọn loại' })
 
 /** Adds a product with one pack of 6.000 ₫ to a subcategory, at the end of the popularity order. */
@@ -182,7 +181,7 @@ test.describe('R20–R22: product images from the database', () => {
     await expect(page.getByRole('main').getByRole('img', { name: NAME })).toBeVisible()
     await page.goto('/')
     await expect(tile(page, NAME).getByRole('img', { name: NAME })).toBeVisible()
-    const answer = saved(page)
+    const answer = answered(page)
     await page.getByRole('button', { name: `Thêm ${NAME} vào giỏ` }).click()
     await answer
     await page.goto('/cart')
@@ -228,7 +227,7 @@ test.describe('R20–R22: product images from the database', () => {
       const neighbour = await tile(page, 'Nước khoáng thiên nhiên').locator('[aria-hidden="true"]').first().boundingBox()
       expect(box?.width).toBeCloseTo(neighbour?.width ?? 0, 0)
       expect(box?.height).toBeCloseTo(neighbour?.height ?? 0, 0)
-      const answer = saved(page)
+      const answer = answered(page)
       await page.getByRole('button', { name: `Thêm ${NAME} vào giỏ` }).click()
       await answer
       await page.getByRole('button', { name: 'Mở giỏ hàng, 1 món' }).first().click()
@@ -261,7 +260,7 @@ test.describe('R8, R9, R16, R25: the cart is kept on the server', () => {
     const page = await context.newPage()
     await page.goto('/')
     await expect(cartButton(page, 0)).toBeVisible()
-    const answer = saved(page)
+    const answer = answered(page)
     await page.getByRole('button', { name: `Thêm ${NAME} vào giỏ` }).click()
     await answer
     await page.close()
@@ -424,5 +423,104 @@ test.describe('R6: a cart line never holds more than the pack has', () => {
     await expect(biscuits).toContainText('99')
     await expect(biscuits.getByRole('button', { name: 'Tăng số lượng' })).toBeDisabled()
     await expect(main.getByText(LIMIT)).toHaveCount(1)
+  })
+})
+
+test.describe('R5, R7, R13, R25, R28, R29: orders are placed and read on the server', () => {
+  const summary = (page: Page) => page.getByRole('complementary', { name: 'Tóm tắt đơn hàng' })
+  async function stockOf(sku: string): Promise<number> {
+    const [row] = await sql<{ stock: number }[]>`select stock from product_variants where sku = ${sku}`
+    return row.stock
+  }
+  async function orderCount(): Promise<number> {
+    const [row] = await sql<{ count: number }[]>`select count(*)::int as count from orders`
+    return row.count
+  }
+
+  test('R5: ordering one Thùng 24 chai leaves 49, and Chai 500 ml keeps its own count', async ({ page }) => {
+    await updatePack('nuoc-suoi-tinh-khiet-chai-500ml', { stock: 0 })
+    await updatePack('nuoc-suoi-tinh-khiet-thung-24-chai', { stock: 50 })
+    await cartFor(page.context(), [{ sku: 'nuoc-suoi-tinh-khiet-thung-24-chai', qty: 1 }])
+    await page.goto('/checkout')
+    await fillCheckout(page)
+    await placeOrder(page)
+    await expect(page).toHaveURL(/\/order\/[\w-]{22}$/)
+    expect(await stockOf('nuoc-suoi-tinh-khiet-thung-24-chai')).toBe(49)
+    expect(await stockOf('nuoc-suoi-tinh-khiet-chai-500ml')).toBe(0)
+  })
+
+  test('R7: a line short of stock stops the order, leaves the cart as it was and takes focus', async ({ page }) => {
+    await cartFor(page.context(), [{ sku: 'nuoc-suoi-tinh-khiet-thung-24-chai', qty: 3 }])
+    await updatePack('nuoc-suoi-tinh-khiet-thung-24-chai', { stock: 2 })
+    await page.goto('/checkout')
+    await fillCheckout(page)
+    await placeOrder(page)
+    await expect(page.getByText('Nước suối tinh khiết – Thùng 24 chai: chỉ còn 2')).toBeFocused()
+    await expect(summary(page)).toContainText('3 × Nước suối tinh khiết')
+    expect(await orderCount()).toBe(0)
+    expect(await stockOf('nuoc-suoi-tinh-khiet-thung-24-chai')).toBe(2)
+  })
+
+  test('R25: a pack no longer for sale at checkout stops the order and takes focus', async ({ page }) => {
+    await cartFor(page.context(), [
+      { sku: 'nuoc-suoi-tinh-khiet-chai-500ml', qty: 1 },
+      { sku: 'nuoc-suoi-tinh-khiet-thung-24-chai', qty: 1 },
+    ])
+    await page.goto('/checkout')
+    await expect(summary(page)).toContainText('Thùng 24 chai')
+    await updatePack('nuoc-suoi-tinh-khiet-thung-24-chai', { is_active: false })
+    await fillCheckout(page)
+    await placeOrder(page)
+    await expect(page.getByText('Nước suối tinh khiết – Thùng 24 chai: không còn bán')).toBeFocused()
+    await expect(summary(page)).not.toContainText('Thùng 24 chai')
+    expect(await orderCount()).toBe(0)
+  })
+
+  test('R18, R29: a new price stops the order, shows the new totals with focus on the message, and the next press orders', async ({ page }) => {
+    await cartFor(page.context(), [{ sku: 'nuoc-suoi-tinh-khiet-chai-500ml', qty: 1 }])
+    await page.goto('/checkout')
+    await expect(summary(page)).toContainText('5.000 ₫')
+    await updatePack('nuoc-suoi-tinh-khiet-chai-500ml', { price: 6000 })
+    await fillCheckout(page)
+    await placeOrder(page)
+    const message = page.getByText(/^Nước suối tinh khiết – Chai 500 ml: giá mới 6\.000\s₫ \(trước đây 5\.000\s₫\)$/)
+    await expect(message).toBeFocused()
+    await expect(summary(page).getByRole('definition').last()).toHaveText('26.000 ₫')
+    expect(await orderCount()).toBe(0)
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+    expect(violations.map((v) => v.id)).toEqual([])
+
+    await placeOrder(page)
+    await expect(page).toHaveURL(/\/order\/[\w-]{22}$/)
+    await expect(page.getByRole('main').getByRole('definition').last()).toHaveText('26.000 ₫')
+  })
+
+  test('R28: a confirmation keeps the name, pack and price it was ordered at', async ({ page }) => {
+    await cartFor(page.context(), [{ sku: 'nuoc-suoi-tinh-khiet-chai-500ml', qty: 1 }])
+    await page.goto('/checkout')
+    await fillCheckout(page)
+    await placeOrder(page)
+    await expect(page).toHaveURL(/\/order\/[\w-]{22}$/)
+    await updatePack('nuoc-suoi-tinh-khiet-chai-500ml', { price: 6000, is_active: false })
+    await updateProduct('nuoc-suoi-tinh-khiet', { name: 'Nước suối mới' })
+    await page.reload()
+    const main = page.getByRole('main')
+    await expect(main).toContainText('1 × Nước suối tinh khiết')
+    await expect(main).toContainText('Chai 500 ml')
+    await expect(main.getByRole('definition').first()).toHaveText('5.000 ₫')
+  })
+
+  test('R13: orders the old store saved in the browser are dropped, never sent, and their links are not found', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('seeded')) return
+      sessionStorage.setItem('seeded', 'yes')
+      localStorage.setItem('thy-store.orders', JSON.stringify({ 'THY-123456': { id: 'THY-123456', name: 'Nguyễn Thị Lan' } }))
+    })
+    await page.goto('/')
+    await expect(page.getByRole('banner').getByRole('button', { name: /Mở giỏ hàng, 0 món/ })).toBeVisible()
+    expect(await page.evaluate(() => [localStorage.getItem('thy-store.orders'), localStorage.getItem('thy-store.cart')])).toEqual([null, null])
+    expect(await sql`select 1 from orders where number = 'THY-123456'`).toHaveLength(0)
+    await page.goto('/order/THY-123456')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy đơn hàng')
   })
 })

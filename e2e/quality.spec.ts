@@ -139,7 +139,7 @@ test('a shopper can search, add, open the cart and order with the keyboard alone
   await tabTo(page, page.getByRole('button', { name: 'Đặt hàng' }))
   await page.keyboard.press('Enter')
 
-  await expect(page).toHaveURL(/\/order\/THY-\d{6}$/)
+  await expect(page).toHaveURL(/\/order\/[\w-]{22}$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cảm ơn Lê Thu Hà!')
 })
 

@@ -195,7 +195,7 @@ export function SiteFooter({ catalog }: { catalog: Promise<Catalog | null> }) {
         </div>
       </div>
       <p className="mx-auto max-w-7xl px-4 pb-8 text-sm text-ink-soft sm:px-6">
-        Đây là cửa hàng demo. Đơn hàng chỉ được lưu trong trình duyệt này và không có thanh toán thật.
+        Đây là cửa hàng demo. Đơn hàng sẽ không được giao và không có thanh toán thật.
       </p>
     </footer>
   )

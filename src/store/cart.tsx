@@ -6,8 +6,10 @@ import { changeCart, loadCart } from '@/lib/actions'
 import type { CartLine, CartProduct } from '@/lib/carts'
 import { lineLimit } from '@/lib/store'
 
-// Where the store kept the cart before it moved to the server. Read once, moved, then removed (R9).
+// Where the store kept the cart and orders before they moved to the server. The cart is read once, moved, then removed
+// (R9). The orders are only removed, never read (R13).
 const OLD_CART_KEY = 'thy-store.cart'
+const OLD_ORDERS_KEY = 'thy-store.orders'
 // How long the "couldn't update" message stays (R16).
 const NOTICE_MS = 5000
 
@@ -23,7 +25,8 @@ interface CartContextValue {
   getQty: (packId: number) => number
   setQty: (packId: number, qty: number) => void
   remove: (packId: number) => void
-  clear: () => void
+  /** Puts in the cart the server sent back from checkout: empty once an order is placed, or with fresh prices. */
+  replace: (lines: CartLine[]) => void
   /** True for a few seconds after the server couldn't save a change. */
   notice: boolean
 }
@@ -43,9 +46,10 @@ function withChange(lines: CartLine[], { product, pack, qty }: Change): CartLine
   return lines.map((l) => (l.packId === pack.id ? line : l))
 }
 
-/** The cart the previous version of the store saved in this browser, if there is one. */
+/** The cart the previous version of the store saved in this browser, if there is one. Its orders are dropped. */
 function readOldCart(): unknown {
   try {
+    localStorage.removeItem(OLD_ORDERS_KEY)
     const raw = localStorage.getItem(OLD_CART_KEY)
     return raw ? JSON.parse(raw) : undefined
   } catch {
@@ -111,7 +115,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       getQty: (packId) => line(packId)?.qty ?? 0,
       setQty,
       remove: (packId) => setQty(packId, 0),
-      clear: () => lines.forEach((l) => change(l.product, l.pack, 0)),
+      replace: (fresh) => startTransition(() => setSaved(fresh)),
       notice,
     }
   }, [loaded, lines, isOpen, change, notice])

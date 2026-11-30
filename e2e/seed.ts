@@ -1,19 +1,16 @@
 import type { Page } from '@playwright/test'
 import { cartFor } from './db'
 
+/** The order the browser tests' database starts with (global-setup.ts), so the page list has a confirmation to open. */
 export const ORDER = {
-  id: 'THY-123456',
-  createdAt: '2026-11-22T08:00:00.000Z',
+  code: 'Kd8mQ2vX9pLr4TnW7yBz1A',
   name: 'Nguyễn Thị Lan',
   phone: '090 123 4567',
   street: '12 Lê Lợi',
   ward: 'Phường Bến Nghé',
   province: 'TP. Hồ Chí Minh',
-  payment: 'cod',
-  lines: [{ name: 'Bánh quy bơ', slug: 'banh-quy-bo', packLabel: 'Hộp 454 g', qty: 2, lineTotal: 178000 }],
-  subtotal: 178000,
-  delivery: 20000,
-  total: 198000,
+  sku: 'banh-quy-bo-hop-454g',
+  qty: 2,
 }
 
 export const PAGES = [
@@ -28,13 +25,13 @@ export const PAGES = [
   '/p/dau-goi',
   '/cart',
   '/checkout',
-  `/order/${ORDER.id}`,
+  `/order/${ORDER.code}`,
+  // An old link from when orders were kept in the browser, now not found (R13, R30).
+  '/order/THY-123456',
   '/khong-co-trang-nay',
 ]
 
-/** Every page opens with a cart line and a saved order, so the cart, checkout and confirmation have content. */
+/** Every page opens with a cart line, so the cart and checkout have content. */
 export async function seed(page: Page) {
   await cartFor(page.context(), [{ sku: 'hat-dieu-rang-muoi-hu-250g', qty: 1 }])
-  // Orders stay in the browser until they move to the server too.
-  await page.addInitScript((order) => localStorage.setItem('thy-store.orders', JSON.stringify({ [order.id]: order })), ORDER)
 }

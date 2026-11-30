@@ -137,3 +137,26 @@ export function CartPageSkeleton() {
     </Loading>
   )
 }
+
+/** The order confirmation: its heading, then where it goes and what's in it, side by side from tablet width. */
+export function OrderSkeleton() {
+  return (
+    <Loading className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
+      <Block className="h-9 w-2/3" />
+      <Block className="mt-3 h-6 w-1/2" />
+      <div className="mt-8 grid items-start gap-8 md:grid-cols-[1fr_22rem]">
+        <div className="space-y-2 rounded-2xl border border-line bg-surface p-5">
+          <Block className="h-5 w-24" />
+          <Block className="h-4 w-1/2" />
+          <Block className="h-4 w-1/3" />
+          <Block className="h-4 w-3/4" />
+        </div>
+        <ul className="divide-y divide-line rounded-2xl border border-line bg-surface px-5">
+          {[0, 1].map((i) => (
+            <LineSkeleton key={i} />
+          ))}
+        </ul>
+      </div>
+    </Loading>
+  )
+}

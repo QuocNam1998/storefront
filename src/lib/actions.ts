@@ -3,6 +3,8 @@
 import { randomUUID } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { moveOldCart, readCart, setLine, type CartLine, type OldCartLine } from '@/lib/carts'
+import { EMPTY, validate, type Form } from '@/lib/checkout'
+import { createOrder, type PlaceResult, type ShownPrice } from '@/lib/orders'
 import { MAX_QTY } from '@/lib/store'
 
 const SHOPPER_COOKIE = 'thy-shopper'
@@ -50,4 +52,33 @@ export async function changeCart(packId: number, qty: number): Promise<CartLine[
   const id = await shopperId()
   await setLine(id, packId, qty)
   return readCart(id)
+}
+
+/** The form as checkout sent it, or null if it isn't one: every field a string of a sensible length. */
+function toForm(input: unknown): Form | null {
+  const sent = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>
+  const form = { ...EMPTY }
+  for (const key of Object.keys(EMPTY) as (keyof Form)[]) {
+    const value = sent[key]
+    if (typeof value !== 'string' || value.length > 500) return null
+    form[key] = value
+  }
+  return form
+}
+
+function isShownPrice(item: unknown): item is ShownPrice {
+  const s = item as Partial<ShownPrice> | null
+  return Number.isInteger(s?.packId) && Number.isInteger(s?.price)
+}
+
+/**
+ * Places the shopper's cart as an order. The form is checked again here, and every price comes from the catalog: the
+ * prices checkout showed only tell whether one has changed since (R10, R29).
+ */
+export async function placeOrder(form: unknown, shown: unknown): Promise<PlaceResult> {
+  const checked = toForm(form)
+  if (!checked || Object.keys(validate(checked)).length > 0) throw new Error('Not a valid order form')
+  const id = await savedShopperId()
+  if (!id) return { problems: [], lines: [] }
+  return createOrder(id, checked, Array.isArray(shown) ? shown.filter(isShownPrice) : [])
 }

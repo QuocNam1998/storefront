@@ -89,7 +89,7 @@ Postgres on Neon, reached with plain SQL through `postgres` (postgres.js) from s
 |---|---|
 | `src/lib/db.ts` | New. The `sql` client from `DATABASE_URL`, retrying a failed connection within 100 ms (`backoff: 0.1`; postgres.js otherwise waits up to 20 s, so the store kept failing after the database was back, found in step 4), `withTimeout` (10 s), and `getCatalog()` (cached per request, for sale only, no brand, SKU, barcode or attributes). |
 | `src/lib/carts.ts` | New. `readCart(shopperId)` (joined lines, drops unsellable ones), `setLine(shopperId, packId, qty)` (caps at stock and 99, 0 removes), `moveOldCart(shopperId, lines)` (R9, feature decision 0001). |
-| `src/lib/orders.ts` | Rewritten. The `Order` type stays. `placeOrder(shopperId, form, shownPrices)` is one transaction: lock, check, take stock, save the order with its number, code and copied lines, empty the cart. It returns either the order code or the problems with fresh lines. `getOrder(code)` reads an order. The localStorage code goes. |
+| `src/lib/orders.ts` | Rewritten. The `Order` type stays. `createOrder(shopperId, form, shownPrices)` (named apart from the `placeOrder` action that calls it) is one transaction: lock, check, take stock, save the order with its number, code and copied lines, empty the cart. It returns either the order code or the problems with fresh lines. `getOrder(code)` reads an order. The localStorage code goes. |
 | `src/lib/actions.ts` | New, `'use server'`. `loadCart`, `changeCart`, `placeOrder`, which read or set the `thy-shopper` cookie and call `carts.ts`/`orders.ts`. |
 | `src/lib/checkout.ts` | New. The form type, `validate` and `CHECKS` move here from `Checkout.tsx` (second caller: `placeOrder`). Also `problemText(problem)` for `chỉ còn N`, `không còn bán` and `giá mới … (trước đây …)`. |
 | `src/lib/store.ts` | Add `LOW_STOCK_LIMIT = 10`, `stockLevel(stock)` and `STOCK_TEXT` (moved from the catalog). `Pack`/`Unit` types now come from the reworked catalog types. |
@@ -140,6 +140,7 @@ Postgres on Neon, reached with plain SQL through `postgres` (postgres.js) from s
 | `e2e/db.ts` | New. Test-database helpers: reset, set a pack's or product's fields by SKU or slug, put a cart behind a cookie, create the known order. |
 | `e2e/db-proxy.mjs` | New. TCP proxy with an HTTP switch for delay and down. |
 | `e2e/keyboard.ts` | New. `tabTo`, moved from `quality.spec.ts` now that `loading.spec.ts` uses it too. |
+| `e2e/shopper.ts` | New. Filling checkout, placing the order and waiting for the server's answer, used by `checkout.spec.ts` and `database.spec.ts`. |
 | `e2e/global-setup.ts` | New. Reset, then create the known order. |
 | `e2e/seed.ts` | `ORDER` gets its code. `PAGES` uses `/order/<code>` and adds `/order/THY-123456` for R30. `seed()` puts the cart behind a cookie instead of localStorage. |
 | `e2e/server.spec.ts`, `e2e/checkout.spec.ts`, `e2e/browse.spec.ts`, `e2e/quality.spec.ts` | Read catalog facts from the test database instead of importing the catalog. Seed carts through the database. Replace the localStorage tests with R9/R13. Add the new messages, skeletons and error page to the axe and width checks. |
@@ -168,7 +169,7 @@ Postgres on Neon, reached with plain SQL through `postgres` (postgres.js) from s
 - [x] **5. Product images from the database.** `ProductImage` trusted hosts and load-error fallback. Unit tests, plus `database.spec.ts` cases that set an image address and serve or fail it with Playwright's request routing (no real image host is contacted). `TRUSTED_IMAGE_HOSTS` starts empty, so only paths on the site are trusted, and the browser tests serve photos from a site path. David chose this on 2026-11-30, since the production host isn't recorded in the repo. The admin feature adds its image storage host. (R20, R21, R22)
 - [x] **6. The cart moves to the server.** `carts.ts`, `actions.ts` (`loadCart`, `changeCart`), the cookie, the `CartProvider` rewrite with `useOptimistic`, `CartNotice`, removal of the old cart key (the old orders key goes in step 8, since checkout keeps orders in the browser until then), cart-part skeletons, and the drawer's false empty state fixed. Browser tests seed carts through the database. (R8, R9, R13 for browser storage, R16, R18, R25 for carts, R31 for cart parts, nextjs-migration R7)
 - [x] **7. A cart line never holds more than the pack has.** `QuantityStepper` `max`, the R6 message on tiles, the product page, the drawer, the panel and the cart page, and the product page's quantity cap. (R6)
-- [ ] **8. Orders are placed and read on the server.**
+- [x] **8. Orders are placed and read on the server.**
   - `checkout.ts` (moved checks and problem text), `orders.ts`, and the `placeOrder` action.
   - Checkout's pending state, problems, fresh lines, failure message and demo note, plus the footer's demo note.
   - The `/order/[code]` route with its own not-found page and R30's sentence, and `OrderConfirmation` taking the order as a prop.

@@ -1,7 +1,8 @@
 // The browser tests' own database, the one the built store under test reads.
 // Every browser test can read it. A test that changes it must go in database.spec.ts, which runs alone after all the
-// others, or it would change what a test running alongside it sees. A cart under a new shopper id (cartFor) is the
-// exception: no other test can see it.
+// others, or it would change what a test running alongside it sees. Two exceptions: a cart under a new shopper id
+// (cartFor), which no other test can see, and placing an order, which takes a few packs off the 100 placeholder stock
+// of a product no other test counts.
 import { randomUUID } from 'node:crypto'
 import type { BrowserContext } from '@playwright/test'
 import postgres from 'postgres'

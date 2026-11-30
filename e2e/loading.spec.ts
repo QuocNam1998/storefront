@@ -212,3 +212,14 @@ test.describe('R31: while the cart loads slowly, its parts show a skeleton, neve
     })
   }
 })
+
+test('R30, R31, R33: a slow unknown order link shows the order skeleton, then the not found page, with a 200', async ({ page, request }) => {
+  await slowDatabase(request, 2000)
+  const response = await page.goto('/order/khong-co-ma-nay', { waitUntil: 'commit' })
+  await expect(skeleton(page)).toBeVisible()
+  await expectAccessibleAtBothWidths(page)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy đơn hàng', { timeout: 10_000 })
+  await expect(page.getByRole('main')).toContainText('Đường dẫn này không khớp với đơn hàng nào. Hãy kiểm tra lại đường dẫn.')
+  expect(response?.status()).toBe(200)
+  await expect(noindex(page).first()).toBeAttached()
+})

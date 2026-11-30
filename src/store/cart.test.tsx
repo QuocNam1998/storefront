@@ -76,7 +76,7 @@ describe('cart', () => {
 
   it('shows a change at once, and goes back with a notice when the server can’t save it (R16)', async () => {
     const { result } = await renderCart()
-    let fail = (_: Error) => {}
+    let fail: (error: Error) => void = () => {}
     changeCart.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)))
     act(() => result.current.add(water, bottle, 1))
     expect(result.current.count).toBe(1)
