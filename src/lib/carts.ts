@@ -61,7 +61,10 @@ export async function readCart(shopperId: string): Promise<CartLine[]> {
   return rows.map(toLine)
 }
 
-/** Sets how many of a pack the cart holds, up to 99. 0 takes the line out. A pack that isn't for sale is never added. */
+/**
+ * Sets how many of a pack the cart holds, up to what is left of it and never more than 99 (R6). 0 takes the line out.
+ * A pack that isn't for sale, or has none left, is never added.
+ */
 export async function setLine(shopperId: string, packId: number, qty: number) {
   if (qty <= 0) {
     await withTimeout(sql`delete from cart_items where shopper_id = ${shopperId} and variant_id = ${packId}`)
@@ -69,8 +72,8 @@ export async function setLine(shopperId: string, packId: number, qty: number) {
   }
   await withTimeout(sql`
     insert into cart_items (shopper_id, variant_id, qty)
-    select ${shopperId}, id, ${Math.min(qty, MAX_QTY)} from product_variants
-    where id = ${packId} and is_active and sold_by = 'each'
+    select ${shopperId}, id, least(${qty}, ${MAX_QTY}, stock) from product_variants
+    where id = ${packId} and is_active and sold_by = 'each' and stock > 0
     on conflict (shopper_id, variant_id) do update set qty = excluded.qty`)
 }
 

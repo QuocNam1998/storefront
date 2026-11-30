@@ -30,6 +30,14 @@ export const LOW_STOCK_LIMIT = 10
 
 export const STOCK_TEXT: Record<StockLevel, string | null> = { in: null, low: 'Sắp hết hàng', out: 'Hết hàng' }
 
+/** Said when a cart line already holds everything the pack has left (R6). */
+export const STOCK_LIMIT_TEXT = 'Đã đạt số lượng còn trong kho'
+
+/** The most a cart line can hold of a pack: what is left of it, and never more than 99 (R6). */
+export function lineLimit(stock: number): number {
+  return Math.min(stock, MAX_QTY)
+}
+
 export function stockLevel(stock: number): StockLevel {
   if (stock <= 0) return 'out'
   return stock <= LOW_STOCK_LIMIT ? 'low' : 'in'

@@ -356,3 +356,73 @@ test.describe('R8, R9, R16, R25: the cart is kept on the server', () => {
     await expect(page.getByRole('main')).not.toContainText('Thùng 24 chai')
   })
 })
+
+test.describe('R6: a cart line never holds more than the pack has', () => {
+  const NAME = 'Nước suối tinh khiết'
+  const LIMIT = 'Đã đạt số lượng còn trong kho'
+
+  test('a tile stops at what is left, says so and keeps focus, while another pack still adds', async ({ page }) => {
+    await updatePack('nuoc-suoi-tinh-khiet-chai-500ml', { stock: 5 })
+    await page.goto('/')
+    await expect(page.getByRole('banner').getByRole('button', { name: /Mở giỏ hàng, 0 món/ })).toBeVisible()
+    await page.getByRole('button', { name: `Thêm ${NAME} vào giỏ` }).focus()
+    await page.keyboard.press('Enter')
+    const stepper = tile(page, NAME).getByRole('group', { name: `Số lượng ${NAME}` })
+    const more = stepper.getByRole('button', { name: 'Tăng số lượng' })
+    for (let i = 0; i < 4; i++) {
+      await more.focus()
+      await page.keyboard.press('Enter')
+    }
+    await expect(stepper).toContainText('5')
+    await expect(more).toBeDisabled()
+    const note = tile(page, NAME).getByText(LIMIT)
+    await expect(note).toBeVisible()
+    await expect(note).toHaveAttribute('aria-live', 'polite')
+    expect(await stepper.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    const details = page.getByRole('main').locator('div').filter({ has: page.getByRole('heading', { level: 1 }) }).last()
+    await expect(details.getByText(LIMIT)).toBeVisible()
+    await expect(details.getByRole('button', { name: /Thêm vào giỏ/ })).toBeDisabled()
+    await expect(details.getByRole('button', { name: 'Mua ngay' })).toBeDisabled()
+    await packChoice(page).getByRole('radio', { name: /Lốc 6 chai/ }).click()
+    await expect(details.getByText(LIMIT)).toHaveCount(0)
+    await details.getByRole('button', { name: /Thêm vào giỏ/ }).click()
+    await expect(page.getByRole('dialog', { name: 'Giỏ hàng' })).toContainText('Lốc 6 chai')
+  })
+
+  test('the product page’s quantity goes no higher than what is left after the cart', async ({ page }) => {
+    await updatePack('nuoc-suoi-tinh-khiet-chai-500ml', { stock: 5 })
+    await cartFor(page.context(), [{ sku: 'nuoc-suoi-tinh-khiet-chai-500ml', qty: 3 }])
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    await expect(page.getByRole('banner').getByRole('button', { name: /Mở giỏ hàng, 3 món/ })).toBeVisible()
+    const quantity = page.getByRole('group', { name: 'Số lượng', exact: true })
+    const more = quantity.getByRole('button', { name: 'Tăng số lượng' })
+    await more.click()
+    await expect(quantity).toContainText('2')
+    await expect(more).toBeDisabled()
+    await expect(page.getByRole('main').getByRole('button', { name: /Thêm vào giỏ · 10\.000/ })).toBeEnabled()
+  })
+
+  test('the cart drawer, panel and page say so too, and a line still stops at 99 with plenty left', async ({ page }) => {
+    await updatePack('nuoc-suoi-tinh-khiet-chai-500ml', { stock: 2 })
+    await updatePack('banh-quy-bo-hop-454g', { stock: 500 })
+    await cartFor(page.context(), [
+      { sku: 'nuoc-suoi-tinh-khiet-chai-500ml', qty: 2 },
+      { sku: 'banh-quy-bo-hop-454g', qty: 98 },
+    ])
+    await page.goto('/')
+    await expect(page.getByRole('complementary', { name: 'Giỏ hàng' }).getByText(LIMIT)).toHaveCount(1)
+    await page.getByRole('banner').getByRole('button', { name: /Mở giỏ hàng/ }).click()
+    await expect(page.getByRole('dialog', { name: 'Giỏ hàng' }).getByText(LIMIT)).toHaveCount(1)
+    await page.goto('/cart')
+    const main = page.getByRole('main')
+    await expect(main.getByText(LIMIT)).toHaveCount(1)
+    await expect(main.getByRole('group', { name: `Số lượng ${NAME}` }).getByRole('button', { name: 'Tăng số lượng' })).toBeDisabled()
+    const biscuits = main.getByRole('group', { name: 'Số lượng Bánh quy bơ' })
+    await biscuits.getByRole('button', { name: 'Tăng số lượng' }).click()
+    await expect(biscuits).toContainText('99')
+    await expect(biscuits.getByRole('button', { name: 'Tăng số lượng' })).toBeDisabled()
+    await expect(main.getByText(LIMIT)).toHaveCount(1)
+  })
+})

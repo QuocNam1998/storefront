@@ -48,6 +48,14 @@ describe('setLine and readCart', () => {
     expect(await readCart(shopper)).toEqual([])
   })
 
+  it('cap a line at what the pack has left, and never add a pack with none left (R6)', async () => {
+    const shopper = randomUUID()
+    await sql`update product_variants set stock = 5 where sku = ${BOTTLE}`
+    await setLine(shopper, await packId(BOTTLE), 8)
+    await setLine(shopper, await packId('dau-goi-chai-650ml'), 1)
+    expect((await readCart(shopper)).map((l) => [l.pack.label, l.qty])).toEqual([['Chai 500 ml', 5]])
+  })
+
   it('never add a pack that isn’t for sale (R25, R26)', async () => {
     const shopper = randomUUID()
     await sql`update product_variants set is_active = false where sku = ${CRATE}`

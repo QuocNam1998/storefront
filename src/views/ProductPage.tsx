@@ -7,12 +7,12 @@ import { useEffect, useRef, useState } from 'react'
 import { DealBadge, OldPrice } from '@/components/DealMarks'
 import { ProductImage } from '@/components/ProductImage'
 import { ProductTile } from '@/components/ProductTile'
-import { QuantityStepper } from '@/components/QuantityStepper'
+import { QuantityStepper, StockLimitNote } from '@/components/QuantityStepper'
 import { CartCount } from '@/components/SiteChrome'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { getCategoryBySlug, similarProducts, type Catalog, type Pack, type Product } from '@/data/catalog'
-import { DELIVERY_PROMISE, FREE_DELIVERY_RULE, formatPrice, formatUnitPrice, STOCK_TEXT, stockLevel } from '@/lib/store'
+import { DELIVERY_PROMISE, FREE_DELIVERY_RULE, formatPrice, formatUnitPrice, lineLimit, STOCK_TEXT, stockLevel } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { useCart } from '@/store/cart'
 
@@ -98,14 +98,17 @@ function DeliveryCard() {
 }
 
 function ProductDetail({ catalog, product }: { catalog: Catalog; product: Product }) {
-  const { add, setOpen } = useCart()
+  const { add, getQty, setOpen } = useCart()
   const router = useRouter()
   const [packId, setPackId] = useState(product.packs[0].id)
-  const [qty, setQty] = useState(1)
+  const [wanted, setQty] = useState(1)
   const pack = product.packs.find((p) => p.id === packId) ?? product.packs[0]
   const category = getCategoryBySlug(catalog, product.categorySlug)
   const stock = stockLevel(pack.stock)
   const inStock = stock !== 'out'
+  // What the cart can still take of this pack, after what it already holds (R6).
+  const left = lineLimit(pack.stock) - getQty(pack.id)
+  const qty = Math.max(1, Math.min(wanted, left))
 
   const addToCart = () => {
     add(product, pack, qty)
@@ -151,21 +154,22 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
               data-bottom-bar
               className="flex flex-1 gap-3 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t max-md:border-line max-md:bg-surface max-md:p-4"
             >
-              {inStock && <QuantityStepper value={qty} onChange={setQty} label="Số lượng" size="lg" />}
-              <Button size="xl" disabled={!inStock} onClick={addToCart} className="h-auto min-h-12 min-w-0 flex-1 rounded-xl px-4 whitespace-normal max-md:text-sm">
+              {inStock && <QuantityStepper value={qty} max={Math.max(1, left)} onChange={setQty} label="Số lượng" size="lg" />}
+              <Button size="xl" disabled={left <= 0} onClick={addToCart} className="h-auto min-h-12 min-w-0 flex-1 rounded-xl px-4 whitespace-normal max-md:text-sm">
                 Thêm vào giỏ · {formatPrice(pack.price * qty)}
               </Button>
             </div>
             <Button
               size="xl"
               variant="outline"
-              disabled={!inStock}
+              disabled={left <= 0}
               onClick={buyNow}
               className="h-12 rounded-xl border-sea bg-surface font-semibold text-sea hover:bg-sea/10 hover:text-sea-deep max-md:w-full"
             >
               Mua ngay
             </Button>
           </div>
+          <StockLimitNote show={inStock && getQty(pack.id) >= pack.stock} className="mt-3" />
 
           <DeliveryCard />
         </div>

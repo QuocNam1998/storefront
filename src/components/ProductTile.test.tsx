@@ -75,6 +75,18 @@ describe('ProductTile', () => {
     expect(screen.getAllByRole('button').every((b) => (b as HTMLButtonElement).disabled)).toBe(true)
   })
 
+  it('stops at what the first pack has left and says so (R6)', async () => {
+    const water = testProduct('nuoc-suoi-tinh-khiet')
+    const [first, ...rest] = water.packs
+    await renderTile({ ...water, packs: [{ ...first, stock: 2 }, ...rest] })
+    expect(screen.queryByText('Đã đạt số lượng còn trong kho')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Thêm/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tăng số lượng' }))
+    expect(count()).toBe('2')
+    expect(screen.getByRole('button', { name: 'Tăng số lượng' }).getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByText('Đã đạt số lượng còn trong kho')).toBeTruthy()
+  })
+
   it('turns Thêm into a quantity control, and back again at 0', async () => {
     await renderTile(testProduct('banh-quy-bo'))
     fireEvent.click(screen.getByRole('button', { name: /^Thêm/ }))

@@ -4,7 +4,7 @@ import { createContext, startTransition, useCallback, useContext, useEffect, use
 import type { Pack } from '@/data/catalog'
 import { changeCart, loadCart } from '@/lib/actions'
 import type { CartLine, CartProduct } from '@/lib/carts'
-import { MAX_QTY } from '@/lib/store'
+import { lineLimit } from '@/lib/store'
 
 // Where the store kept the cart before it moved to the server. Read once, moved, then removed (R9).
 const OLD_CART_KEY = 'thy-store.cart'
@@ -80,7 +80,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // Shows the change at once. If the server can't save it, the cart goes back to what the server last confirmed.
   const change = useCallback(
     (product: CartProduct, pack: Pack, qty: number) => {
-      const next = Math.min(MAX_QTY, Math.max(0, qty))
+      const next = Math.min(lineLimit(pack.stock), Math.max(0, qty))
       startTransition(async () => {
         show({ product, pack, qty: next })
         try {

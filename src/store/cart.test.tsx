@@ -45,6 +45,13 @@ describe('cart', () => {
     expect(result.current.lines[0].qty).toBe(99)
   })
 
+  it('never asks for more than the pack has left (R6)', async () => {
+    const { result } = await renderCart()
+    await act(async () => result.current.add(water, { ...bottle, stock: 5 }, 4))
+    await act(async () => result.current.add(water, { ...bottle, stock: 5 }, 3))
+    expect(changeCart).toHaveBeenLastCalledWith(bottle.id, 5)
+  })
+
   it('gives the quantity of a pack, or 0 when it is not in the cart', async () => {
     resetCartServer({ [bottle.id]: 4 })
     const { result } = await renderCart()

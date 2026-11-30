@@ -3,10 +3,10 @@ import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { DealBadge, OldPrice } from '@/components/DealMarks'
 import { ProductImage } from '@/components/ProductImage'
-import { QuantityStepper } from '@/components/QuantityStepper'
+import { QuantityStepper, StockLimitNote } from '@/components/QuantityStepper'
 import { Button } from '@/components/ui/button'
 import type { Product } from '@/data/catalog'
-import { formatPrice, formatUnitPrice, STOCK_TEXT, stockLevel } from '@/lib/store'
+import { formatPrice, formatUnitPrice, lineLimit, STOCK_TEXT, stockLevel } from '@/lib/store'
 import { useCart } from '@/store/cart'
 
 /** Shows the product's first pack, and adds it straight from the tile. */
@@ -62,6 +62,7 @@ export function ProductTile({ product }: { product: Product }) {
           <QuantityStepper
             value={qty}
             min={0}
+            max={lineLimit(pack.stock)}
             onChange={(q) => {
               refocus.current = q === 0
               setQty(pack.id, q)
@@ -86,6 +87,7 @@ export function ProductTile({ product }: { product: Product }) {
             </span>
           </Button>
         )}
+        <StockLimitNote show={showStepper && qty >= pack.stock} className="mt-1.5" />
       </div>
     </article>
   )
