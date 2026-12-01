@@ -1,7 +1,10 @@
+import net from 'node:net'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import postgres from 'postgres'
+import { TEST_DATABASE_URL } from '../db/db.mjs'
 import { expectAccessibleAtBothWidths } from './accessible'
 import { cartFor } from './db'
-import { CONTROL_PORT } from './db-proxy.mjs'
+import { CONTROL_PORT, PROXY_PORT } from './db-proxy.mjs'
 import { tabTo } from './keyboard'
 
 // These tests make the store's database slow, unreachable or silent through e2e/db-proxy.mjs, so they run alone, after
@@ -35,7 +38,34 @@ const ERROR = 'Không tải được trang. Vui lòng thử lại.'
 const skeleton = (page: Page) => page.locator('[aria-busy="true"]')
 const noindex = (page: Page) => page.locator('head meta[name="robots"][content="noindex"]')
 
+/** Opens a connection to the store's database port and says whether it connected or why it failed. */
+function connectToDatabase() {
+  return new Promise<string>((resolve) => {
+    const socket = net.connect(PROXY_PORT, 'localhost')
+    socket.once('connect', () => {
+      socket.destroy()
+      resolve('connected')
+    })
+    socket.once('error', (error: NodeJS.ErrnoException) => resolve(error.code ?? error.message))
+  })
+}
+
 test.describe('R15: a database that refuses connections', () => {
+  // A connection that is accepted and then closed, rather than refused, makes the store retry for up to 30 s, so a
+  // page would show its skeleton with a 200 instead of failing at once (bug 12).
+  test('while the database is down every connection to it is refused, and once it is back one can sign in and read', async () => {
+    await database('down')
+    const attempts: string[] = []
+    for (let i = 0; i < 20; i++) attempts.push(await connectToDatabase())
+    expect(attempts).toEqual(Array(20).fill('ECONNREFUSED'))
+
+    await database('ok')
+    const throughProxy = postgres(TEST_DATABASE_URL.replace(':5433/', `:${PROXY_PORT}/`), { max: 1, onnotice: false })
+    const rows = await throughProxy`select 1 as one`
+    await throughProxy.end()
+    expect(rows).toEqual([{ one: 1 }])
+  })
+
   for (const [path, heading] of [
     ['/', 'Giao hàng trong 2 giờ'],
     ['/c/nuoc-uong', 'Nước uống'],

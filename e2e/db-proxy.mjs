@@ -25,7 +25,6 @@ function answer(client, chunk) {
 }
 
 const proxy = net.createServer((client) => {
-  if (settings.mode === 'down') return client.destroy()
   const server = net.connect(POSTGRES)
   open.add(client)
   client.on('data', (chunk) => server.write(chunk))
@@ -45,6 +44,11 @@ const control = http.createServer((req, res) => {
   settings = { mode: query.get('mode') ?? 'ok', delay: Number(query.get('delay') ?? 0) }
   // A connection that lost an answer while held or dropped can never be used again, so the store has to open new ones.
   if (settings.mode === 'down' || !wasOk) for (const client of open) client.destroy()
+  // Stop listening, so a new connection is refused at once. One accepted and then closed can look to the store like a
+  // passing blip, and it keeps retrying for up to 30 s instead of failing (bug 12).
+  if (settings.mode === 'down') proxy.close()
+  // Answer only once listening again, or the test's next page load could be refused.
+  else if (!proxy.listening) return proxy.listen(PROXY_PORT, () => res.end(JSON.stringify(settings)))
   res.end(JSON.stringify(settings))
 })
 
