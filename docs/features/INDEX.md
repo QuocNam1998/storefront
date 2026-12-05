@@ -14,3 +14,4 @@ Status: `spec` → `planned` → `in-progress` → `verified` → `done` (once i
 | 9-search-text-lost-on-load | done | david | [features/_archive/9-search-text-lost-on-load/](_archive/9-search-text-lost-on-load/) |
 | integrate-real-service | done | david | [features/_archive/integrate-real-service/](_archive/integrate-real-service/) |
 | 12-db-down-test-flaky | done | david | [features/_archive/12-db-down-test-flaky/](_archive/12-db-down-test-flaky/) |
+| 15-stepper-hover-covers-border | verified | david | [features/15-stepper-hover-covers-border/](15-stepper-hover-covers-border/) |

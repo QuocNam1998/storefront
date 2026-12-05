@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { answered } from './shopper'
 
 const results = (page: Page) => page.getByRole('region', { name: 'Kết quả' })
 
@@ -370,4 +371,119 @@ test('a tile turns Thêm into a quantity control and back', async ({ page }) => 
   for (let i = 0; i < 3; i++) await tile.getByRole('button', { name: 'Giảm số lượng' }).click()
   await expect(tile.getByRole('button', { name: /^Thêm/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Mở giỏ hàng, 0 món' })).toBeAttached()
+})
+
+const EDGES = ['top', 'bottom', 'top left corner', 'top right corner', 'bottom left corner', 'bottom right corner']
+// Headless Chromium repaints some smoothed border pixels 1 or 2 levels lighter when a hovered button fades.
+// A fill over the border moves them 8 levels or more.
+const NOISE = 4
+
+/** The largest change in any colour channel between two screenshots of the same size, out of 255. */
+async function largestChange(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(async ([a, b]) => {
+    const pixels = async (base64: string) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      if (!canvas) throw new Error('No canvas to read the screenshot with')
+      canvas.drawImage(image, 0, 0)
+      return canvas.getImageData(0, 0, image.width, image.height).data
+    }
+    const [pa, pb] = [await pixels(a), await pixels(b)]
+    return pa.reduce((most, value, i) => Math.max(most, Math.abs(value - pb[i])), 0)
+  }, [a.toString('base64'), b.toString('base64')])
+}
+
+/** Screenshots of a stepper's top and bottom edges and its four corners, in the order of EDGES. */
+async function stepperEdges(page: Page, stepper: Locator) {
+  const { x, y, width, height } = await box(stepper)
+  const clips = [
+    { x, y, width, height: 2 },
+    { x, y: y + height - 2, width, height: 2 },
+    { x, y, width: 10, height: 10 },
+    { x: x + width - 10, y, width: 10, height: 10 },
+    { x, y: y + height - 10, width: 10, height: 10 },
+    { x: x + width - 10, y: y + height - 10, width: 10, height: 10 },
+  ]
+  return Promise.all(clips.map((clip) => page.screenshot({ clip, animations: 'disabled' })))
+}
+
+/** Hovering each button that can be pressed must leave the stepper's edges as they were, and change how the button looks. */
+async function expectHoverInsideBorder(page: Page, stepper: Locator, where: string) {
+  await stepper.scrollIntoViewIfNeeded()
+  await page.mouse.move(0, 0)
+  const away = await stepperEdges(page, stepper)
+  for (const name of ['Giảm số lượng', 'Tăng số lượng']) {
+    const button = stepper.getByRole('button', { name })
+    if ((await button.getAttribute('aria-disabled')) === 'true') continue
+    const looks = await button.screenshot({ animations: 'disabled' })
+    await button.hover()
+    const hovered = await stepperEdges(page, stepper)
+    const changes = await Promise.all(hovered.map((shot, i) => largestChange(page, away[i], shot)))
+    const changed = EDGES.map((edge, i) => `${edge} by ${changes[i]}`).filter((_, i) => changes[i] > NOISE)
+    expect.soft(changed, `${where}: edges changed by hovering ${name}`).toEqual([])
+    const hoveredLooks = await button.screenshot({ animations: 'disabled' })
+    expect.soft(await largestChange(page, looks, hoveredLooks), `${where}: ${name} looks the same hovered`).toBeGreaterThan(NOISE)
+    await page.mouse.move(0, 0)
+  }
+}
+
+/** A button that can't be pressed must look the same whether the pointer rests on it or not. */
+async function expectHoverChangesNothing(page: Page, button: Locator, where: string) {
+  await page.mouse.move(0, 0)
+  const looks = await button.screenshot({ animations: 'disabled' })
+  await button.hover()
+  const hovered = await button.screenshot({ animations: 'disabled' })
+  expect.soft(await largestChange(page, looks, hovered), `${where} changes when hovered`).toBeLessThanOrEqual(NOISE)
+  await page.mouse.move(0, 0)
+}
+
+test('hovering − or + on a quantity stepper leaves its border and corners whole', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Touch screens have no hover')
+  await page.goto('/p/nuoc-suoi-tinh-khiet')
+  const quantity = page.getByRole('main').getByRole('group', { name: 'Số lượng' })
+  await expectHoverChangesNothing(page, quantity.getByRole('button', { name: 'Giảm số lượng' }), '− at 1')
+  await expectHoverInsideBorder(page, quantity, 'product page at 1')
+  await quantity.getByRole('button', { name: 'Tăng số lượng' }).click()
+  await expectHoverInsideBorder(page, quantity, 'product page at 2')
+
+  await page.goto('/')
+  const tile = page.getByRole('article').filter({ hasText: 'Nước suối tinh khiết' }).first()
+  await tile.getByRole('button', { name: /^Thêm/ }).click()
+  await expectHoverInsideBorder(page, tile.getByRole('group'), 'tile')
+  // At 2, − can be pressed too, so the cart lines below are hovered on both buttons.
+  const panel = page.getByRole('complementary', { name: 'Giỏ hàng' }).getByRole('group')
+  await panel.getByRole('button', { name: 'Tăng số lượng' }).click()
+  await expect(panel).toHaveText('2')
+  await expectHoverInsideBorder(page, panel, 'cart panel')
+
+  await page.getByRole('button', { name: 'Mở giỏ hàng, 2 món' }).click()
+  const drawer = page.getByRole('dialog')
+  // Wait for the drawer to finish sliding in, or the edges are measured where the stepper no longer is.
+  await drawer.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
+  await expectHoverInsideBorder(page, drawer.getByRole('group'), 'drawer')
+  await page.keyboard.press('Escape')
+
+  await page.goto('/cart')
+  const cartLine = page.getByRole('main').getByRole('group')
+  await expect(cartLine).toHaveText('2')
+  await expectHoverInsideBorder(page, cartLine, 'cart page')
+
+  // Nước dừa đóng hộp has 5 left, so a cart line of 5 can't go higher.
+  await page.goto('/p/nuoc-dua-dong-hop')
+  await expect(page.getByRole('button', { name: 'Mở giỏ hàng, 2 món' })).toBeAttached()
+  const coconut = page.getByRole('main').getByRole('group', { name: 'Số lượng', exact: true })
+  for (let i = 0; i < 4; i++) await coconut.getByRole('button', { name: 'Tăng số lượng' }).click()
+  const added = answered(page)
+  await page.getByRole('button', { name: /^Thêm vào giỏ/ }).click()
+  await added
+  await page.goto('/cart')
+  const coconutLine = page.getByRole('group', { name: 'Số lượng Nước dừa đóng hộp' })
+  await expect(coconutLine).toHaveText('5')
+  const atLimit = coconutLine.getByRole('button', { name: 'Tăng số lượng' })
+  await expect(atLimit).toHaveAttribute('aria-disabled', 'true')
+  await expectHoverChangesNothing(page, atLimit, '+ at the stock limit')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/p/nuoc-suoi-tinh-khiet')
+  await expectHoverInsideBorder(page, page.getByRole('group', { name: 'Số lượng' }), 'phone bottom bar')
 })
