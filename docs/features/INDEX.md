@@ -13,4 +13,4 @@ Status: `spec` → `planned` → `in-progress` → `verified` → `done` (once i
 | nextjs-migration | done | david | [features/_archive/nextjs-migration/](_archive/nextjs-migration/) |
 | 9-search-text-lost-on-load | done | david | [features/_archive/9-search-text-lost-on-load/](_archive/9-search-text-lost-on-load/) |
 | integrate-real-service | done | david | [features/_archive/integrate-real-service/](_archive/integrate-real-service/) |
-| 12-db-down-test-flaky | verified | david | [features/12-db-down-test-flaky/](12-db-down-test-flaky/) |
+| 12-db-down-test-flaky | done | david | [features/_archive/12-db-down-test-flaky/](_archive/12-db-down-test-flaky/) |
