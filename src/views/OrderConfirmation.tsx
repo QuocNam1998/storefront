@@ -1,10 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
 import { OrderTotals } from '@/components/OrderTotals'
 import { Button } from '@/components/ui/button'
-import { getOrder, type Order } from '@/lib/orders'
+import type { Order } from '@/lib/orders'
 import { DELIVERY_PROMISE, formatPrice } from '@/lib/store'
 
 function ContinueShopping() {
@@ -15,30 +14,23 @@ function ContinueShopping() {
   )
 }
 
-export function OrderConfirmation({ id }: { id: string }) {
-  // Orders are saved only in the browser, so the page shows nothing until it has looked there, rather than
-  // claiming an order it hasn't read yet doesn't exist.
-  const [order, setOrder] = useState<Order | null>()
-  useEffect(() => setOrder(getOrder(id) ?? null), [id])
+/** For a link with an unknown or altered code, including the old /order/THY-… links (R30). */
+export function OrderNotFound() {
+  return (
+    <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
+      <h1 className="text-3xl font-semibold sm:text-4xl">Không tìm thấy đơn hàng</h1>
+      <p className="mt-4 max-w-md text-lg">Đường dẫn này không khớp với đơn hàng nào. Hãy kiểm tra lại đường dẫn.</p>
+      <ContinueShopping />
+    </div>
+  )
+}
 
-  if (order === undefined) return null
-  if (!order) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
-        <h1 className="text-3xl font-semibold sm:text-4xl">Không tìm thấy đơn hàng</h1>
-        <p className="mt-4 max-w-md text-lg">
-          Đơn hàng {id} không có trong trình duyệt này. Đơn hàng chỉ được lưu trên trình duyệt đã dùng để đặt.
-        </p>
-        <ContinueShopping />
-      </div>
-    )
-  }
-
+export function OrderConfirmation({ order }: { order: Order }) {
   return (
     <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
       <h1 className="text-3xl font-semibold sm:text-4xl">Cảm ơn {order.name}!</h1>
       <p className="mt-2 text-lg">
-        Mã đơn hàng <span className="font-semibold">{order.id}</span>. {DELIVERY_PROMISE}.
+        Mã đơn hàng <span className="font-semibold">{order.number}</span>. {DELIVERY_PROMISE}.
       </p>
 
       <div className="mt-8 grid items-start gap-8 md:grid-cols-[1fr_22rem]">

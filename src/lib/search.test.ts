@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { searchProducts } from '@/lib/search'
+import { catalog } from '@/test/catalog'
 
-const names = (query: string) => searchProducts(query).map((p) => p.name)
+const names = (query: string) => searchProducts(catalog, query).map((p) => p.name)
 
 describe('searchProducts', () => {
   it('ignores accents', () => {

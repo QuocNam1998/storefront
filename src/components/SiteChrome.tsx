@@ -3,27 +3,29 @@
 import { BadgePercent, Search, ShoppingBasket, ShoppingCart } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useState, type FormEvent } from 'react'
+import { Suspense, use, useState, type FormEvent } from 'react'
+import { CountSkeleton } from '@/components/Skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { categories, dealProducts, productsInCategory } from '@/data/catalog'
+import { categoryLook, dealProducts, productsInCategory, subcategoryIcon, type Catalog } from '@/data/catalog'
 import { DELIVERY_PROMISE, FREE_DELIVERY_RULE } from '@/lib/store'
 import { useCart } from '@/store/cart'
 import { cn } from '@/lib/utils'
 
 const STORE_NAME = 'Cửa hàng của Thy'
 
-export const NAV_LINKS = [
-  ...categories.map((c) => ({
-    to: `/c/${c.slug}`,
-    label: c.name,
-    icon: c.subcategories[0].icon,
-    tint: c.tint,
-    iconColor: c.iconColor,
-    count: productsInCategory(c.id).length,
-  })),
-  { to: '/deals', label: 'Ưu đãi', icon: BadgePercent, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: dealProducts.length },
-]
+export function navLinks(catalog: Catalog) {
+  return [
+    ...catalog.categories.map((c) => ({
+      to: `/c/${c.slug}`,
+      label: c.name,
+      icon: subcategoryIcon(c.subcategories[0]?.slug),
+      ...categoryLook(c.slug),
+      count: productsInCategory(catalog, c.slug).length,
+    })),
+    { to: '/deals', label: 'Ưu đãi', icon: BadgePercent, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: dealProducts(catalog).length },
+  ]
+}
 
 function SearchForm({ current }: { current: string }) {
   const router = useRouter()
@@ -71,22 +73,32 @@ function SearchFormFromAddress() {
 
 /** The yellow circle with the number of items in the cart. */
 export function CartCount({ count }: { count: number }) {
-  // Hidden until the saved cart is read, so it never shows a wrong count and the button around it keeps its size.
+  // Never a wrong count while the cart loads: its place is kept, and a skeleton shows if the load is slow.
   const { loaded } = useCart()
+  if (!loaded) return <CountSkeleton />
+  return <span className="grid size-6 place-items-center rounded-full bg-apricot text-sm font-bold text-ink tabular-nums">{count}</span>
+}
+
+/**
+ * Says a cart change couldn't be saved (R16). It sits just below the header, clear of the bars fixed to the bottom of a
+ * phone's screen, and screen readers hear it without losing their place.
+ */
+export function CartNotice() {
+  const { notice } = useCart()
   return (
-    <span className={cn('grid size-6 place-items-center rounded-full bg-apricot text-sm font-bold text-ink tabular-nums', !loaded && 'invisible')}>
-      {count}
-    </span>
+    <div role="status" className="pointer-events-none fixed inset-x-0 top-32 z-50 flex justify-center px-4 md:top-20">
+      {notice && <p className="rounded-xl bg-ink px-4 py-3 text-surface">Không cập nhật được giỏ hàng. Vui lòng thử lại.</p>}
+    </div>
   )
 }
 
 /** Below desktop width, the categories and deals as a row of tinted icon tiles. */
-export function CategoryIconRow() {
+export function CategoryIconRow({ catalog }: { catalog: Catalog }) {
   const pathname = usePathname()
   return (
     <nav aria-label="Danh mục" className="mb-8 xl:hidden">
       <ul className="grid grid-cols-4 gap-3">
-        {NAV_LINKS.map((link) => (
+        {navLinks(catalog).map((link) => (
           <li key={link.to}>
             <Link
               href={link.to}
@@ -138,7 +150,20 @@ export function SiteHeader() {
   )
 }
 
-export function SiteFooter() {
+function FooterLinks({ catalog }: { catalog: Promise<Catalog | null> }) {
+  const loaded = use(catalog)
+  if (!loaded) return null
+  return navLinks(loaded).map((link) => (
+    <li key={link.to}>
+      <Link className="text-ink-soft hover:text-ink hover:underline" href={link.to}>
+        {link.label}
+      </Link>
+    </li>
+  ))
+}
+
+/** Takes the catalog still loading, so the footer never holds up the page. It has no category links if the read failed. */
+export function SiteFooter({ catalog }: { catalog: Promise<Catalog | null> }) {
   return (
     <footer className="mt-24 border-t border-line bg-surface">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[2fr_1fr_1fr]">
@@ -152,13 +177,9 @@ export function SiteFooter() {
         <div>
           <p className="font-semibold">Mua sắm</p>
           <ul className="mt-3 space-y-2">
-            {NAV_LINKS.map((link) => (
-              <li key={link.to}>
-                <Link className="text-ink-soft hover:text-ink hover:underline" href={link.to}>
-                  {link.label}
-                </Link>
-              </li>
-            ))}
+            <Suspense>
+              <FooterLinks catalog={catalog} />
+            </Suspense>
           </ul>
         </div>
         <div>
@@ -174,7 +195,7 @@ export function SiteFooter() {
         </div>
       </div>
       <p className="mx-auto max-w-7xl px-4 pb-8 text-sm text-ink-soft sm:px-6">
-        Đây là cửa hàng demo. Đơn hàng chỉ được lưu trong trình duyệt này và không có thanh toán thật.
+        Đây là cửa hàng demo. Đơn hàng sẽ không được giao và không có thanh toán thật.
       </p>
     </footer>
   )

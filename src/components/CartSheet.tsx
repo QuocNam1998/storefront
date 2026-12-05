@@ -5,11 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { CartLineRow } from '@/components/CartLineRow'
 import { FreeDeliveryProgress } from '@/components/FreeDeliveryProgress'
+import { CartLinesSkeleton } from '@/components/Skeletons'
 import { formatPrice } from '@/lib/store'
 import { useCart } from '@/store/cart'
 
 export function CartSheet() {
-  const { lines, subtotal, isOpen, setOpen } = useCart()
+  const { loaded, lines, subtotal, isOpen, setOpen } = useCart()
   const close = () => setOpen(false)
 
   return (
@@ -20,7 +21,9 @@ export function CartSheet() {
           <SheetDescription className="sr-only">Các sản phẩm bạn đã chọn và tạm tính.</SheetDescription>
         </SheetHeader>
 
-        {lines.length === 0 ? (
+        {/* Never a false "empty" while the cart loads. */}
+        {!loaded && lines.length === 0 && <CartLinesSkeleton />}
+        {loaded && lines.length === 0 && (
           <div className="flex flex-1 flex-col items-start gap-4 p-6">
             <p className="text-lg">Giỏ hàng đang trống.</p>
             <Button asChild size="xl">
@@ -29,11 +32,12 @@ export function CartSheet() {
               </Link>
             </Button>
           </div>
-        ) : (
+        )}
+        {lines.length > 0 && (
           <>
             <ul className="flex-1 divide-y divide-line overflow-y-auto px-4">
               {lines.map((line) => (
-                <CartLineRow key={line.key} line={line} onNavigate={close} />
+                <CartLineRow key={line.packId} line={line} onNavigate={close} />
               ))}
             </ul>
             <SheetFooter className="gap-3 border-t border-line bg-surface">

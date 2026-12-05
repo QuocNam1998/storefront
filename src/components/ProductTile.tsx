@@ -3,26 +3,31 @@ import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { DealBadge, OldPrice } from '@/components/DealMarks'
 import { ProductImage } from '@/components/ProductImage'
-import { QuantityStepper } from '@/components/QuantityStepper'
+import { QuantityStepper, StockLimitNote } from '@/components/QuantityStepper'
 import { Button } from '@/components/ui/button'
-import { STOCK_TEXT, type Product } from '@/data/catalog'
-import { formatPrice, formatUnitPrice } from '@/lib/store'
-import { itemKey, useCart } from '@/store/cart'
+import type { Product } from '@/data/catalog'
+import { formatPrice, formatUnitPrice, lineLimit, STOCK_TEXT, stockLevel } from '@/lib/store'
+import { useCart } from '@/store/cart'
 
 /** Shows the product's first pack, and adds it straight from the tile. */
 export function ProductTile({ product }: { product: Product }) {
   const { add, getQty, setQty } = useCart()
   const pack = product.packs[0]
-  const qty = getQty(product.id, pack.id)
-  const inStock = product.stock !== 'out'
+  const qty = getQty(pack.id)
+  const stock = stockLevel(pack.stock)
+  const inStock = stock !== 'out'
   const showStepper = inStock && qty > 0
   const controlRef = useRef<HTMLDivElement>(null)
   const refocus = useRef(false)
+  // Whether the shopper was on this tile's control, until they moved somewhere else on purpose.
+  const wasOnControl = useRef(false)
 
-  // Pressing Thêm, or taking the quantity to 0, swaps the button the shopper just pressed for another.
-  // Move focus to the new control, or a keyboard shopper is sent back to the top of the page.
+  // Pressing Thêm, or taking the quantity to 0, swaps the button the shopper just pressed for another. So does a change
+  // the server refused, which swaps it back (R16). Move focus to the new control, or a keyboard shopper is sent back to
+  // the top of the page.
   useEffect(() => {
-    if (!refocus.current) return
+    const lost = wasOnControl.current && document.activeElement === document.body
+    if (!refocus.current && !lost) return
     refocus.current = false
     controlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
   }, [showStepper])
@@ -43,15 +48,24 @@ export function ProductTile({ product }: { product: Product }) {
         <OldPrice pack={pack} />
       </p>
       <p className="text-sm text-ink-soft tabular-nums">{formatUnitPrice(pack)}</p>
-      {STOCK_TEXT[product.stock] && <p className="mt-1 text-sm font-medium text-ink-soft">{STOCK_TEXT[product.stock]}</p>}
-      <div ref={controlRef} className="mt-auto pt-3">
+      {STOCK_TEXT[stock] && <p className="mt-1 text-sm font-medium text-ink-soft">{STOCK_TEXT[stock]}</p>}
+      <div
+        ref={controlRef}
+        onFocus={() => (wasOnControl.current = true)}
+        onBlur={(e) => {
+          // A button taken off the page leaves nothing focused. Moving to another control names where focus went.
+          if (e.relatedTarget) wasOnControl.current = false
+        }}
+        className="mt-auto pt-3"
+      >
         {showStepper ? (
           <QuantityStepper
             value={qty}
             min={0}
+            max={lineLimit(pack.stock)}
             onChange={(q) => {
               refocus.current = q === 0
-              setQty(itemKey(product.id, pack.id), q)
+              setQty(pack.id, q)
             }}
             label={`Số lượng ${product.name}`}
             filled
@@ -63,7 +77,7 @@ export function ProductTile({ product }: { product: Product }) {
             disabled={!inStock}
             onClick={() => {
               refocus.current = true
-              add({ productId: product.id, packId: pack.id, qty: 1 })
+              add(product, pack, 1)
             }}
             aria-label={`Thêm ${product.name} vào giỏ`}
           >
@@ -73,6 +87,7 @@ export function ProductTile({ product }: { product: Product }) {
             </span>
           </Button>
         )}
+        <StockLimitNote show={showStepper && qty >= pack.stock} className="mt-1.5" />
       </div>
     </article>
   )

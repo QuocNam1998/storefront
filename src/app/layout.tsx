@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import { CartSheet } from '@/components/CartSheet'
-import { SiteFooter, SiteHeader } from '@/components/SiteChrome'
+import { CartNotice, SiteFooter, SiteHeader } from '@/components/SiteChrome'
+import { getCatalog } from '@/lib/db'
 import { CartProvider } from '@/store/cart'
 import { StoreNavigationTracker } from '@/views/ProductPage'
 import '@/index.css'
@@ -15,6 +16,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#F7F5EE' }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  // The footer shows no category links if the catalog can't be read. The page itself shows the error.
+  const catalog = getCatalog().catch(() => null)
   return (
     <html lang="vi">
       <body>
@@ -26,10 +29,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               Bỏ qua đến nội dung chính
             </a>
             <SiteHeader />
+            <CartNotice />
             <main id="main" className="flex-1">
               {children}
             </main>
-            <SiteFooter />
+            <SiteFooter catalog={catalog} />
             <CartSheet />
           </div>
         </CartProvider>

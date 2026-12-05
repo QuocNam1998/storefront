@@ -3,7 +3,7 @@
 A demo ecommerce site for a small Vietnamese grocery that sells snacks, water and drinks, and everyday essentials,
 built with Next.js 16, React 19, TypeScript, Tailwind CSS v4 and shadcn/ui, and deployed to Vercel. The whole interface is in Vietnamese, prices are in đồng,
 and orders are paid on delivery.
-No backend: products are in `src/data/catalog.ts`, and the cart and orders are saved in the browser's localStorage.
+The catalog, stock, carts and orders are kept in Postgres (Neon in production), read and written only by the server.
 
 ![Home page](screenshots/home-desktop.png)
 
@@ -15,13 +15,17 @@ No backend: products are in `src/data/catalog.ts`, and the cart and orders are s
 
 ```bash
 pnpm install
+docker compose up -d            # local Postgres on port 5433, with a dev and a test database
+cp .env.example .env.local      # points pnpm dev at the local dev database
+pnpm db:migrate                 # creates the tables and the starting catalog
 pnpm dev        # http://localhost:5173
+pnpm db:reset   # rebuild the local database from empty
 pnpm build      # type-check and production build
 pnpm start      # serve the production build
 pnpm lint
 pnpm test       # unit and component tests (Vitest)
 pnpm exec playwright install chromium   # once, before the first browser test run
-pnpm test:e2e   # browser tests (Playwright, starts the dev server itself)
+pnpm test:e2e   # browser tests (Playwright, builds and starts the store itself)
 pnpm check      # all of the above in one go
 ```
 
@@ -36,21 +40,27 @@ pnpm check      # all of the above in one go
 | `/p/:slug` | Product page: pack choice, price and unit price, stock, quantity, similar products |
 | `/cart` | Full cart with the free-delivery progress bar (a cart drawer also opens from the header) |
 | `/checkout` | Name, phone, two-level Vietnamese address and an optional note; cash on delivery only |
-| `/order/:id` | Order confirmation |
+| `/order/:code` | Order confirmation, opened by its link on any device |
 
 Product tiles add a product's first pack straight from the grid and turn into a quantity control.
 
 ```
 src/
-  data/catalog.ts         3 categories, 12 subcategories, 24 products with their packs and stock
-  store/cart.tsx          cart context (product + pack per line, up to 99), persisted to localStorage
-  lib/store.ts            price and unit-price formatting, discounts, delivery fee and promise
+  data/catalog.ts         the catalog's types, category colors and icons, and lookups
+  store/cart.tsx          cart context over the server's cart (one pack per line, up to 99 and the stock)
+  lib/db.ts               the Postgres client and the catalog read
+  lib/carts.ts            the shopper's cart on the server
+  lib/orders.ts           placing orders in one transaction, and reading them by link
+  lib/actions.ts          the server actions the browser calls
+  lib/store.ts            price and unit-price formatting, discounts, delivery fee and promise, stock levels
   lib/search.ts           accent- and case-insensitive product search
-  lib/orders.ts           saving and reading demo orders
   components/ProductImage photo, or a placeholder in the category color with the subcategory icon
   components/ui/          shadcn/ui components
   app/                    Next.js routes and layouts, a few lines each
   views/                  one page component per route
+db/
+  migrations/             the tables and the starting catalog, in plain SQL
+  db.mjs                  applies the migrations, or resets a local database
 ```
 
 ## Design
@@ -69,6 +79,6 @@ One typeface, Be Vietnam Pro, with full Vietnamese glyphs. No drop shadows and n
 
 ## Next steps for a real store
 
-- Swap localStorage orders for a backend, and keep stock levels there so they change as orders come in.
-- Add product photos (set `image` on a product in `src/data/catalog.ts`; the placeholder steps aside on its own).
-- Load products from a CMS or a commerce API.
+- Admin pages for Thy to see orders and edit the catalog, stock and prices.
+- Product photos in object storage (set a product's `image_url` to a host in `TRUSTED_IMAGE_HOSTS`; the placeholder steps aside on its own).
+- Shopper accounts, and a way to delete a shopper's personal data.

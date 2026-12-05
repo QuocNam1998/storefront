@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { getProductBySlug, productsInCategory } from '@/data/catalog'
+import { cartFor, sql } from './db'
 import { ORDER, PAGES, seed } from './seed'
 
 const UNKNOWN = ['/khong-co-trang-nay', '/c/khong-co', '/p/khong-co']
 
 test('unknown addresses answer 404 and every real page answers 200', async ({ request }) => {
   for (const path of UNKNOWN) expect((await request.get(path)).status(), path).toBe(404)
-  for (const path of ['/', '/c/do-an-vat', '/p/nuoc-suoi-tinh-khiet', '/cart', `/order/${ORDER.id}`]) {
+  for (const path of ['/', '/c/do-an-vat', '/p/nuoc-suoi-tinh-khiet', '/cart', `/order/${ORDER.code}`]) {
     expect((await request.get(path)).status(), path).toBe(200)
   }
 })
@@ -16,6 +16,35 @@ test('unknown addresses, categories and products show the not found page', async
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy trang')
   }
+})
+
+test('not found pages tell search engines not to index them, and a real product page doesn’t', async ({ page }) => {
+  const noindex = page.locator('head meta[name="robots"][content="noindex"]')
+  for (const path of UNKNOWN) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy trang')
+    await expect(noindex.first(), path).toBeAttached()
+  }
+  await page.goto('/p/nuoc-suoi-tinh-khiet')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nước suối tinh khiết')
+  await expect(noindex).toHaveCount(0)
+})
+
+test('R30, R33: an unknown or old order link answers 404 and says the link matches no order', async ({ page, request }) => {
+  for (const path of ['/order/THY-123456', '/order/khong-co-ma-nay']) {
+    expect((await request.get(path)).status(), path).toBe(404)
+    await page.goto(path)
+    const main = page.getByRole('main')
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy đơn hàng')
+    await expect(main).toContainText('Đường dẫn này không khớp với đơn hàng nào. Hãy kiểm tra lại đường dẫn.')
+    await expect(main).not.toContainText('trình duyệt')
+    await expect(page.locator('head meta[name="robots"][content="noindex"]').first(), path).toBeAttached()
+  }
+})
+
+test('R34: the footer says this is a demo store whose orders won’t be delivered', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('contentinfo')).toContainText('Đây là cửa hàng demo. Đơn hàng sẽ không được giao và không có thanh toán thật.')
 })
 
 test('every page keeps the store title, description, icon and Vietnamese language', async ({ page }) => {
@@ -45,13 +74,13 @@ test.describe('with JavaScript turned off', () => {
   const results = (page: Page) => page.getByRole('region', { name: 'Kết quả' })
 
   test('the product page has its details, description and similar products', async ({ page }) => {
-    const product = getProductBySlug('nuoc-suoi-tinh-khiet')
+    const [product] = await sql<{ description: string }[]>`select description from products where slug = 'nuoc-suoi-tinh-khiet'`
     await page.goto('/p/nuoc-suoi-tinh-khiet')
     const main = page.getByRole('main')
     await expect(main.getByRole('heading', { level: 1 })).toHaveText('Nước suối tinh khiết')
     await expect(main).toContainText(/5\.000\s₫\s*\/\s*Chai 500 ml/)
     await expect(main).toContainText('10.000 ₫/L')
-    await expect(main).toContainText(product?.description ?? 'missing product')
+    await expect(main).toContainText(product.description)
     await expect(page.getByRole('region', { name: 'Có thể bạn cũng thích' }).getByRole('heading', { level: 3 })).toHaveCount(4)
   })
 
@@ -76,19 +105,21 @@ test.describe('with JavaScript turned off', () => {
   })
 
   test('a category arrives filtered and sorted as its address says', async ({ page }) => {
-    const expected = productsInCategory('snacks')
-      .filter((p) => p.subcategoryId === 'banh-quy-banh-gao')
-      .sort((a, b) => a.packs[0].price - b.packs[0].price)
-      .map((p) => p.name)
+    const rows = await sql<{ name: string }[]>`
+      select p.name from products p
+      join categories c on c.id = p.category_id
+      join product_variants v on v.product_id = p.id and v.position = 1
+      where c.slug = 'banh-quy-banh-gao'
+      order by coalesce(v.deal_price, v.price)`
+    const expected = rows.map((r) => r.name)
     await page.goto('/c/do-an-vat?sub=banh-quy-banh-gao&sort=price-asc')
     await expect(results(page).getByRole('heading', { level: 3 })).toHaveText(expected)
   })
 
-  test('an unknown address or product shows the not found page', async ({ page }) => {
-    for (const path of ['/khong-co-trang-nay', '/p/khong-co']) {
-      await page.goto(path)
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy trang')
-    }
+  // An unknown product or category is drawn in the browser, so only an unknown address has it with JavaScript off.
+  test('an unknown address shows the not found page', async ({ page }) => {
+    await page.goto('/khong-co-trang-nay')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy trang')
   })
 })
 
@@ -96,21 +127,22 @@ test('the server never sends a cart count of 0, an empty cart or a missing order
   const home = await (await request.get('/')).text()
   expect(home).not.toContain('Mở giỏ hàng, 0 món')
   expect(home).not.toContain('Giỏ hàng đang trống.')
-  expect(await (await request.get(`/order/${ORDER.id}`)).text()).not.toContain('Không tìm thấy đơn hàng')
+  expect(await (await request.get(`/order/${ORDER.code}`)).text()).not.toContain('Không tìm thấy đơn hàng')
 })
 
-test('a cart and order saved before the move show once the page has loaded', async ({ page }) => {
-  await page.addInitScript((order) => {
-    localStorage.setItem('thy-store.cart', JSON.stringify([{ key: 'p05|hu-250g', productId: 'p05', packId: 'hu-250g', qty: 3 }]))
-    localStorage.setItem('thy-store.orders', JSON.stringify({ [order.id]: order }))
-  }, ORDER)
+test('the shopper’s cart shows once the page has loaded, and an order arrives with the page', async ({ page, request }) => {
+  expect(await (await request.get(`/order/${ORDER.code}`)).text()).toContain(ORDER.name)
+  await cartFor(page.context(), [{ sku: 'hat-dieu-rang-muoi-hu-250g', qty: 3 }])
   await page.goto('/')
   await expect(page.getByRole('banner').getByRole('button', { name: 'Mở giỏ hàng, 3 món' })).toBeVisible()
-  await page.goto(`/order/${ORDER.id}`)
+  await page.goto(`/order/${ORDER.code}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Cảm ơn ${ORDER.name}!`)
 })
 
-/** Opens each page and returns the console errors and warnings, leaving out the browser's report of a 404 page. */
+/**
+ * Opens each page, checks none says anything is saved in this browser (R34), and returns the console errors and
+ * warnings, leaving out the browser's report of a 404 page.
+ */
 async function consoleProblems(page: Page) {
   const problems: string[] = []
   page.on('console', (m) => {
@@ -121,15 +153,16 @@ async function consoleProblems(page: Page) {
   for (const path of PAGES) {
     await page.goto(path, { waitUntil: 'networkidle' })
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('body'), path).not.toContainText('trình duyệt này')
   }
   return problems
 }
 
-test('no page logs an error or warning with an empty browser', async ({ page }) => {
+test('R19, R34: no page logs an error or warning or mentions this browser, with an empty browser', async ({ page }) => {
   expect(await consoleProblems(page)).toEqual([])
 })
 
-test('no page logs an error or warning with a saved cart and order', async ({ page }) => {
+test('R19, R34: no page logs an error or warning or mentions this browser, with a saved cart and order', async ({ page }) => {
   await seed(page)
   expect(await consoleProblems(page)).toEqual([])
 })
