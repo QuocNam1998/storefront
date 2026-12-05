@@ -15,9 +15,10 @@ interface Props {
 }
 
 export function QuantityStepper({ value, onChange, min = 1, max = MAX_QTY, label, size = 'sm', filled = false }: Props) {
+  // Hover fades the button rather than filling it: the buttons reach over the stepper's border, so a fill would hide it.
   const btn = cn(
-    'grid place-items-center transition-colors aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent',
-    filled ? 'size-10 text-surface hover:bg-sea-deep' : 'text-ink hover:bg-secondary',
+    'grid place-items-center transition-opacity hover:opacity-70 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:opacity-40',
+    filled ? 'size-10 text-surface' : 'text-ink',
     !filled && (size === 'lg' ? 'size-12' : 'size-8'),
   )
   const canLess = value > min
