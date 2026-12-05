@@ -4,7 +4,7 @@
 
 Fix branch: `fix/15-stepper-hover-covers-border`, off `develop`.
 
-This restores no numbered requirement: no archived spec describes the stepper's border or how its buttons look when hovered. The stepper's places and behaviour come from [grocery-store](../_archive/grocery-store/spec.md) R15 and R16, [ui-redesign](../_archive/ui-redesign/spec.md) R10, R11, R13 and R19, and [integrate-real-service](../_archive/integrate-real-service/spec.md) R6. This fix must leave all of them unchanged.
+This restores no numbered requirement: no archived spec describes the stepper's border or how its buttons look when hovered. The stepper's places and behaviour come from [grocery-store](../grocery-store/spec.md) R15 and R16, [ui-redesign](../ui-redesign/spec.md) R10, R11, R13 and R19, and [integrate-real-service](../integrate-real-service/spec.md) R6. This fix must leave all of them unchanged.
 
 ## Symptom
 
@@ -35,9 +35,9 @@ Reported by David with a screenshot from `pnpm dev`. Reproduced on 2026-12-05 on
 
 - **R1.** While the pointer is over − or + on any quantity stepper, the stepper's border and all four rounded corners stay fully visible, in the same colour as when nothing is hovered. This covers the product page stepper (desktop, and the bottom bar at phone width), cart line steppers (cart drawer, desktop cart panel, cart page), and a product tile's green `N trong giỏ` control.
 - **R2.** A − or + that can be pressed still looks different while hovered, so the shopper can tell it reacts to the pointer.
-- **R3.** A − or + that can't be pressed (− at the lowest quantity, + at 99 or at what's left in stock) looks the same whether hovered or not, and stays faded as today ([integrate-real-service](../_archive/integrate-real-service/spec.md) R6).
+- **R3.** A − or + that can't be pressed (− at the lowest quantity, + at 99 or at what's left in stock) looks the same whether hovered or not, and stays faded as today ([integrate-real-service](../integrate-real-service/spec.md) R6).
 - **R4.** When nothing is hovered, every stepper looks as it does today: size, colours, border, corners, the number and `trong giỏ` on tiles at desktop width.
-- **R5.** The steppers work as today: − and + change the quantity by one within their limits, a button that can't be pressed stays reachable with the keyboard, and focus shows the green focus ring ([ui-redesign](../_archive/ui-redesign/spec.md) R22).
+- **R5.** The steppers work as today: − and + change the quantity by one within their limits, a button that can't be pressed stays reachable with the keyboard, and focus shows the green focus ring ([ui-redesign](../ui-redesign/spec.md) R22).
 
 ## Acceptance criteria
 
