@@ -5,6 +5,48 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-30
+
+### Changed
+
+- The catalog, stock, carts and orders live in a Postgres database (Neon, through Vercel) instead of the site's code and the shopper's browser. A change to a price, stock count, name or product in the database shows on the next page load, with no deploy.
+- Stock is counted for each pack and drops as orders are placed. A tile shows the stock of the pack it adds, and the product page shows the chosen pack's.
+- A cart line stops at what the pack has left, and says `Đã đạt số lượng còn trong kho`.
+- The cart is kept on the server and tied to the browser by a cookie. A cart saved in the browser by the previous version moves to the server once.
+- Placing an order checks stock, availability and prices on the server. If a line is short, no longer sold or at a new price, nothing is ordered, and checkout says which lines and shows the cart as it now is.
+- The order confirmation link uses a random code instead of the order number, and opens on any device. The order number is still `THY-` plus 6 digits.
+- Orders saved in the browser by the previous version are dropped, and their links say the order wasn't found.
+- Checkout's and the footer's demo notes no longer say anything is saved in this browser.
+- Every page is rendered per request. An unknown product's not found page is now drawn in the browser, like an unknown category's, and still answers 404.
+
+### Added
+
+- A skeleton in each page's shape when the database is slow, and skeletons for the cart parts instead of an empty cart.
+- An error page with `Thử lại` when the database can't be reached, and a 10-second limit on every read.
+- `Đang đặt hàng…` while an order is placed, a message when placing fails, and a message when a cart change can't be saved.
+- Product photos from the database, on trusted hosts only, with the placeholder when one is missing or fails to load.
+- `docker compose up -d`, `pnpm db:migrate` and `pnpm db:reset` for the local database. Tests run against their own database, and CI against its own Postgres.
+
+## [0.2.1] - 2026-11-23
+
+### Changed
+
+- The store runs on Next.js 16 instead of Vite and React Router, and deploys to Vercel. Every address and page looks and works as before.
+- Catalog pages arrive from the server with their content already in the page: home, categories (already filtered and sorted as the address says), deals, search, product pages and the not found page.
+- The not found page answers with a 404 status, for an unknown address, category or product.
+- The saved cart and orders are read once the page has loaded, so the cart count and contents appear a moment after the page. They keep the same saved names, so a cart or order saved before this release is still there.
+- On a phone, the not found page for an unknown product now shows the site header, like every other not found page.
+- Browser tests run against the built store instead of the development server.
+
+### Added
+
+- `pnpm start` serves the built store.
+- Browser tests for server rendering, status codes, page details, console errors, and moving between pages without a reload.
+
+### Removed
+
+- `pnpm preview`, replaced by `pnpm start`.
+
 ## [0.2.0] - 2026-11-22
 
 ### Changed

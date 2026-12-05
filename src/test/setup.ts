@@ -3,7 +3,8 @@ import { afterEach, beforeEach } from 'vitest'
 
 // Every test starts with nothing saved in the browser and nothing on screen from the test before it.
 beforeEach(() => {
-  localStorage.clear()
+  // Database tests run in Node, which has no browser storage.
+  globalThis.localStorage?.clear()
 })
 
 afterEach(() => {

@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectAccessibleAtBothWidths } from './accessible'
+import { cartFor, sql } from './db'
+import { answered, fillCheckout, placeOrder } from './shopper'
 
 /** Puts lines straight into the saved cart, for tests that start at checkout. */
-async function seedCart(page: Page, items: { productId: string; packId: string; qty: number }[]) {
-  await page.goto('/')
-  await page.evaluate(
-    (lines) => localStorage.setItem('thy-store.cart', JSON.stringify(lines.map((l) => ({ ...l, key: `${l.productId}|${l.packId}` })))),
-    items,
-  )
+async function seedCart(page: Page, items: { sku: string; qty: number }[]) {
+  await cartFor(page.context(), items)
   await page.goto('/checkout')
 }
 
@@ -15,7 +14,12 @@ async function chooseProvince(page: Page, name: string) {
   await page.getByRole('option', { name, exact: true }).click()
 }
 
-const placeOrder = (page: Page) => page.getByRole('button', { name: 'Đặt hàng' }).click()
+/** How many orders the server holds under this name. */
+async function ordersNamed(name: string): Promise<number> {
+  const [row] = await sql<{ count: number }[]>`select count(*)::int as count from orders where name = ${name}`
+  return row.count
+}
+
 
 test('Mua ngay puts the chosen pack and quantity in the cart and goes straight to checkout', async ({ page }) => {
   await page.goto('/p/nuoc-suoi-tinh-khiet')
@@ -31,7 +35,9 @@ test('Mua ngay puts the chosen pack and quantity in the cart and goes straight t
 
 test('a shopper orders one product from a tile and one from its product page', async ({ page }) => {
   await page.goto('/c/do-an-vat')
+  const added = answered(page)
   await page.getByRole('article').filter({ hasText: 'Bánh quy bơ' }).getByRole('button', { name: /^Thêm/ }).click()
+  await added
 
   await page.goto('/p/nuoc-suoi-tinh-khiet')
   await page.getByRole('radio', { name: /Lốc 6 chai/ }).click()
@@ -39,16 +45,13 @@ test('a shopper orders one product from a tile and one from its product page', a
   await page.getByRole('dialog').getByRole('link', { name: 'Thanh toán' }).click()
   await expect(page).toHaveURL(/\/checkout$/)
 
-  await page.getByLabel('Họ và tên').fill('Nguyễn Thị Lan')
-  await page.getByLabel('Số điện thoại').fill('090 123 4567')
-  await page.getByLabel('Số nhà, tên đường').fill('12 Lê Lợi')
-  await page.getByLabel('Phường/Xã').fill('Phường Bến Nghé')
-  await chooseProvince(page, 'TP. Hồ Chí Minh')
+  await fillCheckout(page)
   await placeOrder(page)
 
-  await expect(page).toHaveURL(/\/order\/THY-\d{6}$/)
+  await expect(page).toHaveURL(/\/order\/[\w-]{22}$/)
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('Cảm ơn Nguyễn Thị Lan!')
+  await expect(main).toContainText(/Mã đơn hàng THY-\d{6}\./)
   for (const text of [
     'Giao hàng trong 2 giờ',
     '090 123 4567',
@@ -66,22 +69,22 @@ test('a shopper orders one product from a tile and one from its product page', a
 })
 
 test('delivery is free from 300.000 ₫ and the total adds up', async ({ page }) => {
-  await seedCart(page, [{ productId: 'p23', packId: 'tui-5kg', qty: 2 }])
+  await seedCart(page, [{ sku: 'gao-st25-tui-5kg', qty: 2 }])
   const summary = page.getByRole('complementary', { name: 'Tóm tắt đơn hàng' })
   await expect(summary).toContainText('Phí giao hàngMiễn phí')
   await expect(summary.getByRole('definition').last()).toHaveText('370.000 ₫')
 })
 
 test('checkout promises delivery in 2 hours and has no day or time to choose', async ({ page }) => {
-  await seedCart(page, [{ productId: 'p08', packId: 'goi-100g', qty: 1 }])
+  await seedCart(page, [{ sku: 'keo-deo-trai-cay-goi-100g', qty: 1 }])
   await expect(page.getByRole('main')).toContainText('Giao hàng trong 2 giờ')
   await expect(page.locator('input[type=date], input[type=time], input[type=datetime-local]')).toHaveCount(0)
 })
 
 test('an empty form lists 5 problems and focuses the name', async ({ page }) => {
-  await seedCart(page, [{ productId: 'p08', packId: 'goi-100g', qty: 1 }])
+  await seedCart(page, [{ sku: 'keo-deo-trai-cay-goi-100g', qty: 1 }])
   await placeOrder(page)
-  await expect(page.getByRole('alert')).toHaveText('5 trường cần được sửa trước khi đặt hàng.')
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('5 trường cần được sửa trước khi đặt hàng.')
   for (const message of [
     'Vui lòng nhập họ và tên.',
     'Vui lòng nhập số điện thoại.',
@@ -96,7 +99,7 @@ test('an empty form lists 5 problems and focuses the name', async ({ page }) => 
 })
 
 test('phone numbers start with 0 or +84 and have 9 more digits', async ({ page }) => {
-  await seedCart(page, [{ productId: 'p08', packId: 'goi-100g', qty: 1 }])
+  await seedCart(page, [{ sku: 'keo-deo-trai-cay-goi-100g', qty: 1 }])
   const phone = page.getByLabel('Số điện thoại')
   const rule = page.getByText('Số điện thoại gồm số 0 và 9 chữ số, hoặc +84 và 9 chữ số.')
 
@@ -111,7 +114,7 @@ test('phone numbers start with 0 or +84 and have 9 more digits', async ({ page }
 })
 
 test('choosing Khác asks for the province name', async ({ page }) => {
-  await seedCart(page, [{ productId: 'p08', packId: 'goi-100g', qty: 1 }])
+  await seedCart(page, [{ sku: 'keo-deo-trai-cay-goi-100g', qty: 1 }])
   await page.getByLabel('Họ và tên').fill('Trần Văn Minh')
   await page.getByLabel('Số điện thoại').fill('0901234567')
   await page.getByLabel('Số nhà, tên đường').fill('5 Trần Phú')
@@ -125,14 +128,67 @@ test('choosing Khác asks for the province name', async ({ page }) => {
 })
 
 test('cash on delivery is the only way to pay, and the demo notice is shown', async ({ page }) => {
-  await seedCart(page, [{ productId: 'p08', packId: 'goi-100g', qty: 1 }])
+  await seedCart(page, [{ sku: 'keo-deo-trai-cay-goi-100g', qty: 1 }])
   const payment = page.getByRole('group', { name: 'Thanh toán' })
   await expect(payment).toContainText('Thanh toán khi nhận hàng (COD)')
-  await expect(payment).toContainText('Đây là cửa hàng demo')
+  await expect(payment).toContainText('Đây là cửa hàng demo: không có thanh toán thật và đơn hàng sẽ không được giao.')
+  await expect(page.getByRole('main')).not.toContainText('trình duyệt này')
   await expect(page.getByRole('main').getByRole('radio')).toHaveCount(0)
 })
 
-test('an order that is not in this browser says it was not found', async ({ page }) => {
-  await page.goto('/order/THY-000000')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy đơn hàng')
+test('R12: the confirmation link has no order number and opens in any browser, but not with a code changed', async ({ page, browser }) => {
+  await seedCart(page, [{ sku: 'keo-deo-trai-cay-goi-100g', qty: 2 }])
+  await fillCheckout(page, 'Trần Văn Minh')
+  await placeOrder(page)
+  await expect(page).toHaveURL(/\/order\/[\w-]{22}$/)
+  const link = page.url()
+  expect(link).not.toContain('THY-')
+
+  const elsewhere = await (await browser.newContext()).newPage()
+  await elsewhere.goto(link)
+  const main = elsewhere.getByRole('main')
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Cảm ơn Trần Văn Minh!')
+  for (const text of ['090 123 4567', '12 Lê Lợi, Phường Bến Nghé, TP. Hồ Chí Minh', '2 × Kẹo dẻo trái cây', 'Gói 100 g']) {
+    await expect(main).toContainText(text)
+  }
+  await expect(main.getByRole('definition').last()).toHaveText('56.000 ₫')
+
+  const changed = link.slice(0, -1) + (link.endsWith('A') ? 'B' : 'A')
+  await elsewhere.goto(changed)
+  await expect(elsewhere.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy đơn hàng')
+  await elsewhere.context().close()
+})
+
+test('R17: while the order is placed the button says so, and pressing it again places no second order', async ({ page }) => {
+  const name = `Khách ${test.info().project.name} R17`
+  await seedCart(page, [{ sku: 'keo-deo-trai-cay-goi-100g', qty: 1 }])
+  await fillCheckout(page, name)
+  await page.route('**/checkout', async (route) => {
+    if (route.request().headers()['next-action']) await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  await placeOrder(page)
+  const button = page.getByRole('button', { name: 'Đang đặt hàng…' })
+  await expect(button).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/order\/[\w-]{22}$/)
+  expect(await ordersNamed(name)).toBe(1)
+})
+
+test('R17: when placing fails, the form and cart stay as they were and checkout says so', async ({ page }) => {
+  const name = `Khách ${test.info().project.name} lỗi`
+  await seedCart(page, [{ sku: 'keo-deo-trai-cay-goi-100g', qty: 1 }])
+  await fillCheckout(page, name)
+  await page.getByLabel('Ghi chú cho người giao hàng (không bắt buộc)').fill('Gọi trước khi giao')
+  await page.route('**/checkout', (route) => (route.request().headers()['next-action'] ? route.abort() : route.continue()))
+  await placeOrder(page)
+  await expect(page.getByRole('alert').filter({ hasText: 'Chưa đặt được đơn hàng. Vui lòng thử lại.' })).toBeVisible()
+  await expect(page.getByLabel('Họ và tên')).toHaveValue(name)
+  await expect(page.getByLabel('Số điện thoại')).toHaveValue('090 123 4567')
+  await expect(page.getByLabel('Ghi chú cho người giao hàng (không bắt buộc)')).toHaveValue('Gọi trước khi giao')
+  await expect(page.getByRole('combobox', { name: 'Tỉnh/Thành phố' })).toContainText('TP. Hồ Chí Minh')
+  await expect(page.getByRole('complementary', { name: 'Tóm tắt đơn hàng' })).toContainText('1 × Kẹo dẻo trái cây')
+  await expect(page.getByRole('button', { name: 'Đặt hàng' })).toBeFocused()
+  expect(await ordersNamed(name)).toBe(0)
+  await expectAccessibleAtBothWidths(page)
 })

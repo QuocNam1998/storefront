@@ -1,0 +1,16 @@
+# Local Postgres for development (storefront_dev) and tests (storefront_test). Port 5433 keeps clear of any other Postgres on 5432.
+services:
+  db:
+    image: postgres:17
+    ports:
+      - '5433:5432'
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: storefront_dev
+    volumes:
+      - ./db/local-init.sql:/docker-entrypoint-initdb.d/local-init.sql:ro
+      - storefront-db:/var/lib/postgresql/data
+
+volumes:
+  storefront-db:

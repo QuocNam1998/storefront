@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amountToFreeDelivery, deliveryFee, discountPercent, formatPrice, formatUnitPrice, unitPrice } from '@/lib/store'
+import { amountToFreeDelivery, deliveryFee, discountPercent, formatPrice, formatUnitPrice, stockLevel, unitPrice } from '@/lib/store'
 
 // Prices put a non-breaking space before ₫.
 const nbsp = ' '
@@ -48,7 +48,7 @@ describe('unitPrice', () => {
 
 describe('formatUnitPrice', () => {
   it('shows the three units from the spec', () => {
-    const pack = { id: 'x', label: 'x', price: 0, amount: 0 }
+    const pack = { id: 1, label: 'x', price: 0, amount: 0, stock: 1 }
     expect(formatUnitPrice({ ...pack, price: 28000, amount: 3000, unit: 'ml' })).toBe(`9.333${nbsp}₫/L`)
     expect(formatUnitPrice({ ...pack, price: 12000, amount: 52, unit: 'g' })).toBe(`23.077${nbsp}₫/100 g`)
     expect(formatUnitPrice({ ...pack, price: 79000, amount: 10, unit: 'item', itemLabel: 'cuộn' })).toBe(
@@ -64,5 +64,14 @@ describe('discountPercent', () => {
 
   it('is 0 for a pack with no old price', () => {
     expect(discountPercent({ price: 115000 })).toBe(0)
+  })
+})
+
+describe('stockLevel', () => {
+  it('is low from 10 left down to 1, out at 0, and in stock above 10 (R5)', () => {
+    expect(stockLevel(11)).toBe('in')
+    expect(stockLevel(10)).toBe('low')
+    expect(stockLevel(1)).toBe('low')
+    expect(stockLevel(0)).toBe('out')
   })
 })

@@ -1,0 +1,83 @@
+-- The catalog the store opened with (R3): today's 3 categories, 12 subcategories, 24 products and 32 packs.
+-- Products keep their old numbers as ids (p09 is 9, feature decision 0001), and each SKU is the product slug plus the old pack id.
+-- Stock is a placeholder: 100 per pack, except 5 for Nước dừa đóng hộp and 0 for Dầu gội, so every stock note looks as before.
+
+INSERT INTO categories (id, parent_id, name, slug, position) VALUES
+  (1, NULL, 'Đồ ăn vặt', 'do-an-vat', 1),
+  (2, NULL, 'Nước uống', 'nuoc-uong', 2),
+  (3, NULL, 'Nhu yếu phẩm', 'nhu-yeu-pham', 3),
+  (4, 1, 'Snack & khoai tây chiên', 'snack-khoai-tay', 1),
+  (5, 1, 'Bánh quy & bánh gạo', 'banh-quy-banh-gao', 2),
+  (6, 1, 'Hạt & trái cây sấy', 'hat-trai-cay-say', 3),
+  (7, 1, 'Kẹo', 'keo', 4),
+  (8, 2, 'Nước suối', 'nuoc-suoi', 1),
+  (9, 2, 'Nước có ga', 'nuoc-co-ga', 2),
+  (10, 2, 'Nước ép & sữa', 'nuoc-ep-sua', 3),
+  (11, 2, 'Trà', 'tra', 4),
+  (12, 3, 'Giấy & khăn giấy', 'giay-khan-giay', 1),
+  (13, 3, 'Vệ sinh nhà cửa', 've-sinh-nha-cua', 2),
+  (14, 3, 'Chăm sóc cá nhân', 'cham-soc-ca-nhan', 3),
+  (15, 3, 'Gạo & gia vị', 'gao-gia-vi', 4);
+
+INSERT INTO products (id, category_id, name, slug, description, position) VALUES
+  (1, 4, 'Khoai tây chiên vị tảo biển', 'khoai-tay-chien-vi-tao-bien', 'Lát khoai tây mỏng, chiên giòn, rắc tảo biển thơm nhẹ.', 1),
+  (2, 4, 'Snack rong biển sấy giòn', 'snack-rong-bien-say-gion', 'Rong biển sấy giòn, vị mặn nhẹ, gói nhỏ tiện mang theo.', 2),
+  (3, 5, 'Bánh quy bơ', 'banh-quy-bo', 'Bánh quy bơ giòn xốp trong hộp thiếc, hợp làm quà.', 3),
+  (4, 5, 'Bánh gạo nướng vị ngọt', 'banh-gao-nuong-vi-ngot', 'Bánh gạo nướng giòn, phủ lớp đường mỏng.', 4),
+  (5, 6, 'Hạt điều rang muối', 'hat-dieu-rang-muoi', 'Hạt điều Bình Phước rang muối, còn vỏ lụa, đựng trong hũ kín.', 5),
+  (6, 6, 'Đậu phộng da cá', 'dau-phong-da-ca', 'Đậu phộng bọc bột giòn, vị béo, ăn kèm nước ngọt rất hợp.', 6),
+  (7, 6, 'Mít sấy giòn', 'mit-say-gion', 'Mít chín sấy giòn, giữ vị ngọt tự nhiên, không thêm đường.', 7),
+  (8, 7, 'Kẹo dẻo trái cây', 'keo-deo-trai-cay', 'Kẹo dẻo nhiều vị trái cây, mềm và thơm.', 8),
+  (9, 8, 'Nước suối tinh khiết', 'nuoc-suoi-tinh-khiet', 'Nước uống tinh khiết đóng chai, lọc nhiều lớp.', 9),
+  (10, 8, 'Nước khoáng thiên nhiên', 'nuoc-khoang-thien-nhien', 'Nước khoáng từ nguồn suối tự nhiên, vị thanh nhẹ.', 10),
+  (11, 9, 'Nước khoáng có ga', 'nuoc-khoang-co-ga', 'Nước khoáng có ga tự nhiên, uống lạnh rất sảng khoái.', 11),
+  (12, 9, 'Soda chanh', 'soda-chanh', 'Soda vị chanh tươi, ít ngọt.', 12),
+  (13, 10, 'Nước ép cam', 'nuoc-ep-cam', 'Nước cam ép nguyên chất, không thêm đường. Bảo quản lạnh.', 13),
+  (14, 10, 'Sữa đậu nành', 'sua-dau-nanh', 'Sữa đậu nành nguyên chất, hộp nhỏ cho bữa sáng.', 14),
+  (15, 11, 'Trà xanh không đường', 'tra-xanh-khong-duong', 'Trà xanh pha sẵn, không đường, vị chát nhẹ.', 15),
+  (16, 10, 'Nước dừa đóng hộp', 'nuoc-dua-dong-hop', 'Nước dừa xiêm Bến Tre, ngọt mát tự nhiên.', 16),
+  (17, 12, 'Giấy vệ sinh 3 lớp', 'giay-ve-sinh-3-lop', 'Giấy vệ sinh 3 lớp mềm, dai, không mùi.', 17),
+  (18, 12, 'Khăn giấy rút', 'khan-giay-rut', 'Khăn giấy rút 2 lớp, mỗi gói 180 tờ.', 18),
+  (19, 13, 'Nước rửa chén hương chanh', 'nuoc-rua-chen-huong-chanh', 'Nước rửa chén sạch dầu mỡ, hương chanh dễ chịu.', 19),
+  (20, 13, 'Nước giặt', 'nuoc-giat', 'Nước giặt đậm đặc, dùng cho cả máy giặt và giặt tay.', 20),
+  (21, 14, 'Kem đánh răng', 'kem-danh-rang', 'Kem đánh răng hương bạc hà, giúp hơi thở thơm mát.', 21),
+  (22, 14, 'Dầu gội', 'dau-goi', 'Dầu gội dịu nhẹ cho mọi loại tóc, dùng hằng ngày.', 22),
+  (23, 15, 'Gạo ST25', 'gao-st25', 'Gạo ST25 Sóc Trăng, hạt dài, cơm dẻo và thơm.', 23),
+  (24, 15, 'Nước mắm', 'nuoc-mam', 'Nước mắm cá cơm truyền thống, độ đạm cao.', 24);
+
+INSERT INTO product_variants (product_id, sku, pack_size, pack_unit, item_label, label, price, deal_price, stock, position) VALUES
+  (1, 'khoai-tay-chien-vi-tao-bien-goi-52g', 52, 'g', NULL, 'Gói 52 g', 12000, NULL, 100, 1),
+  (1, 'khoai-tay-chien-vi-tao-bien-loc-5-goi', 260, 'g', NULL, 'Lốc 5 gói', 55000, NULL, 100, 2),
+  (2, 'snack-rong-bien-say-gion-loc-3-goi', 15, 'g', NULL, 'Lốc 3 gói × 5 g', 25000, NULL, 100, 1),
+  (3, 'banh-quy-bo-hop-454g', 454, 'g', NULL, 'Hộp 454 g', 89000, NULL, 100, 1),
+  (4, 'banh-gao-nuong-vi-ngot-goi-150g', 150, 'g', NULL, 'Gói 150 g', 28000, NULL, 100, 1),
+  (5, 'hat-dieu-rang-muoi-hu-250g', 250, 'g', NULL, 'Hũ 250 g', 135000, 115000, 100, 1),
+  (5, 'hat-dieu-rang-muoi-hu-500g', 500, 'g', NULL, 'Hũ 500 g', 220000, NULL, 100, 2),
+  (6, 'dau-phong-da-ca-goi-200g', 200, 'g', NULL, 'Gói 200 g', 32000, NULL, 100, 1),
+  (7, 'mit-say-gion-goi-100g', 100, 'g', NULL, 'Gói 100 g', 35000, NULL, 100, 1),
+  (8, 'keo-deo-trai-cay-goi-100g', 100, 'g', NULL, 'Gói 100 g', 18000, NULL, 100, 1),
+  (9, 'nuoc-suoi-tinh-khiet-chai-500ml', 500, 'ml', NULL, 'Chai 500 ml', 5000, NULL, 100, 1),
+  (9, 'nuoc-suoi-tinh-khiet-loc-6-chai', 3000, 'ml', NULL, 'Lốc 6 chai', 28000, NULL, 100, 2),
+  (9, 'nuoc-suoi-tinh-khiet-thung-24-chai', 12000, 'ml', NULL, 'Thùng 24 chai', 115000, 99000, 100, 3),
+  (10, 'nuoc-khoang-thien-nhien-chai-1-5l', 1500, 'ml', NULL, 'Chai 1,5 L', 12000, NULL, 100, 1),
+  (10, 'nuoc-khoang-thien-nhien-loc-6-chai', 9000, 'ml', NULL, 'Lốc 6 chai', 68000, NULL, 100, 2),
+  (11, 'nuoc-khoang-co-ga-lon-330ml', 330, 'ml', NULL, 'Lon 330 ml', 15000, NULL, 100, 1),
+  (11, 'nuoc-khoang-co-ga-loc-6-lon', 1980, 'ml', NULL, 'Lốc 6 lon', 85000, NULL, 100, 2),
+  (12, 'soda-chanh-lon-330ml', 330, 'ml', NULL, 'Lon 330 ml', 10000, NULL, 100, 1),
+  (12, 'soda-chanh-loc-6-lon', 1980, 'ml', NULL, 'Lốc 6 lon', 56000, NULL, 100, 2),
+  (13, 'nuoc-ep-cam-chai-1l', 1000, 'ml', NULL, 'Chai 1 L', 45000, NULL, 100, 1),
+  (14, 'sua-dau-nanh-loc-4-hop', 800, 'ml', NULL, 'Lốc 4 hộp × 200 ml', 22000, NULL, 100, 1),
+  (15, 'tra-xanh-khong-duong-chai-450ml', 450, 'ml', NULL, 'Chai 450 ml', 10000, NULL, 100, 1),
+  (15, 'tra-xanh-khong-duong-thung-24-chai', 10800, 'ml', NULL, 'Thùng 24 chai', 220000, NULL, 100, 2),
+  (16, 'nuoc-dua-dong-hop-hop-330ml', 330, 'ml', NULL, 'Hộp 330 ml', 18000, NULL, 5, 1),
+  (17, 'giay-ve-sinh-3-lop-loc-10-cuon', 10, 'item', 'cuộn', 'Lốc 10 cuộn', 79000, NULL, 100, 1),
+  (18, 'khan-giay-rut-loc-3-goi', 3, 'item', 'gói', 'Lốc 3 gói × 180 tờ', 45000, NULL, 100, 1),
+  (19, 'nuoc-rua-chen-huong-chanh-chai-750g', 750, 'g', NULL, 'Chai 750 g', 32000, NULL, 100, 1),
+  (20, 'nuoc-giat-tui-3-6kg', 3600, 'g', NULL, 'Túi 3,6 kg', 215000, 185000, 100, 1),
+  (21, 'kem-danh-rang-tuyp-180g', 180, 'g', NULL, 'Tuýp 180 g', 38000, NULL, 100, 1),
+  (22, 'dau-goi-chai-650ml', 650, 'ml', NULL, 'Chai 650 ml', 129000, NULL, 0, 1),
+  (23, 'gao-st25-tui-5kg', 5000, 'g', NULL, 'Túi 5 kg', 185000, NULL, 100, 1),
+  (24, 'nuoc-mam-chai-500ml', 500, 'ml', NULL, 'Chai 500 ml', 55000, NULL, 100, 1);
+
+-- New categories and products added later get the next free ids.
+SELECT setval('categories_id_seq', 15), setval('products_id_seq', 24);

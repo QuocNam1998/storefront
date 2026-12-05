@@ -1,44 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Locator, type Page } from '@playwright/test'
-
-const ORDER = {
-  id: 'THY-123456',
-  createdAt: '2026-11-22T08:00:00.000Z',
-  name: 'Nguyễn Thị Lan',
-  phone: '090 123 4567',
-  street: '12 Lê Lợi',
-  ward: 'Phường Bến Nghé',
-  province: 'TP. Hồ Chí Minh',
-  payment: 'cod',
-  lines: [{ name: 'Bánh quy bơ', slug: 'banh-quy-bo', packLabel: 'Hộp 454 g', qty: 2, lineTotal: 178000 }],
-  subtotal: 178000,
-  delivery: 20000,
-  total: 198000,
-}
-
-const PAGES = [
-  '/',
-  '/c/do-an-vat',
-  '/c/nuoc-uong',
-  '/c/nhu-yeu-pham',
-  '/deals',
-  '/search?q=banh',
-  '/search?q=xyz123',
-  '/p/hat-dieu-rang-muoi',
-  '/p/dau-goi',
-  '/cart',
-  '/checkout',
-  `/order/${ORDER.id}`,
-  '/khong-co-trang-nay',
-]
-
-/** Every page opens with a cart line and a saved order, so the cart, checkout and confirmation have content. */
-async function seed(page: Page) {
-  await page.addInitScript((order) => {
-    localStorage.setItem('thy-store.cart', JSON.stringify([{ key: 'p05|hu-250g', productId: 'p05', packId: 'hu-250g', qty: 1 }]))
-    localStorage.setItem('thy-store.orders', JSON.stringify({ [order.id]: order }))
-  }, ORDER)
-}
+import { expect, test } from '@playwright/test'
+import { tabTo } from './keyboard'
+import { PAGES, seed } from './seed'
 
 for (const path of PAGES) {
   test.describe(`page ${path}`, () => {
@@ -145,27 +108,6 @@ test.describe('with reduced motion', () => {
   })
 })
 
-/**
- * Presses Tab until the target has focus, checking that every control passed on the way shows a focus ring.
- * Tabbing past the last control leaves the page for the browser's own controls and then starts again at the top,
- * which the page sees as nothing focused; that stop is skipped.
- */
-async function tabTo(page: Page, target: Locator) {
-  for (let i = 0; i < 80; i++) {
-    await page.keyboard.press('Tab')
-    const ring = await page.evaluate(() => {
-      const el = document.activeElement as HTMLElement
-      const s = getComputedStyle(el)
-      const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0
-      return { left: el === document.body, outline, shadow: s.boxShadow !== 'none', tag: el.outerHTML.slice(0, 60) }
-    })
-    if (ring.left) continue
-    expect(ring.outline || ring.shadow, `no focus ring on ${ring.tag}`).toBe(true)
-    if (await target.evaluate((el) => el === document.activeElement)) return
-  }
-  throw new Error('Never reached the target with Tab')
-}
-
 test('a shopper can search, add, open the cart and order with the keyboard alone', async ({ page }) => {
   await page.goto('/')
   await tabTo(page, page.getByRole('searchbox', { name: 'Tìm sản phẩm' }))
@@ -197,7 +139,7 @@ test('a shopper can search, add, open the cart and order with the keyboard alone
   await tabTo(page, page.getByRole('button', { name: 'Đặt hàng' }))
   await page.keyboard.press('Enter')
 
-  await expect(page).toHaveURL(/\/order\/THY-\d{6}$/)
+  await expect(page).toHaveURL(/\/order\/[\w-]{22}$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cảm ơn Lê Thu Hà!')
 })
 
