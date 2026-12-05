@@ -42,7 +42,7 @@ No CHANGELOG entry. The tests came in and get fixed within the unreleased 0.3.0 
 - [x] **2. Fix.** Change `e2e/db-proxy.mjs` as in Approach. The step 1 test passes. Run `pnpm lint`. *(R1, R3, R4)*
 - [x] **3. Repeats.** Run the R15 group 20 times on the built store (`pnpm exec playwright test e2e/loading.spec.ts -g "R15: a database that refuses" --project=database --no-deps --repeat-each=20`). Every run passes. Rerun the Linux container timing from Approach against the changed proxy: the reads fail within a few ms in every round. *(R2)*
 - [x] **4. Check.** Run `pnpm check`. Confirm `git diff` touches nothing under `src/`. *(R4, R5)*
-- [ ] **5. CI.** Commit on `feature/integrate-real-service`, naming PR #11's failing check and issue #12, push, and confirm CI's browser tests pass on PR #11. *(R2)*
+- [x] **5. CI.** Commit on `feature/integrate-real-service`, naming PR #11's failing check and issue #12, push, and confirm CI's browser tests pass on PR #11. *(R2)*
 
 ## Tests
 
