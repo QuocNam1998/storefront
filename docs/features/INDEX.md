@@ -12,5 +12,5 @@ Status: `spec` → `planned` → `in-progress` → `verified` → `done` (once i
 | 5-old-theme-color | done | david | [features/_archive/5-old-theme-color/](_archive/5-old-theme-color/) |
 | nextjs-migration | done | david | [features/_archive/nextjs-migration/](_archive/nextjs-migration/) |
 | 9-search-text-lost-on-load | done | david | [features/_archive/9-search-text-lost-on-load/](_archive/9-search-text-lost-on-load/) |
-| integrate-real-service | verified | david | [features/integrate-real-service/](integrate-real-service/) |
+| integrate-real-service | done | david | [features/_archive/integrate-real-service/](_archive/integrate-real-service/) |
 | 12-db-down-test-flaky | verified | david | [features/12-db-down-test-flaky/](12-db-down-test-flaky/) |

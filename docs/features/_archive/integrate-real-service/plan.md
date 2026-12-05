@@ -1,6 +1,6 @@
 # integrate-real-service: plan
 
-Spec: [spec.md](spec.md). Decisions: [0008](../../decisions/0008-postgres-on-neon-through-vercel.md) (database, driver, migrations, environments), [0009](../../decisions/0009-store-tables.md) (tables), [0010](../../decisions/0010-wait-300-ms-then-stream-page-data.md) (how pages wait for data), feature [0001](decisions/0001-old-product-ids-kept-as-database-ids.md) (old product ids). All four are `accepted`. The spec's R15, R30, R31 and R32 follow 0010, and R33 comes from it.
+Spec: [spec.md](spec.md). Decisions: [0008](../../../decisions/0008-postgres-on-neon-through-vercel.md) (database, driver, migrations, environments), [0009](../../../decisions/0009-store-tables.md) (tables), [0010](../../../decisions/0010-wait-300-ms-then-stream-page-data.md) (how pages wait for data), feature [0001](decisions/0001-old-product-ids-kept-as-database-ids.md) (old product ids). All four are `accepted`. The spec's R15, R30, R31 and R32 follow 0010, and R33 comes from it.
 
 ## Approach
 
