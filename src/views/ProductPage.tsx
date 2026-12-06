@@ -97,6 +97,35 @@ function DeliveryCard() {
   )
 }
 
+/** Origin, the chosen pack and storage. A row with no text yet is left out; the pack always has a label. */
+function ProductInfo({ product, pack }: { product: Product; pack: Pack }) {
+  const rows = [
+    ['Xuất xứ', product.origin],
+    ['Quy cách', pack.label],
+    ['Bảo quản', product.storage],
+  ].filter(([, value]) => value)
+  return (
+    <section aria-labelledby="product-info" className="rounded-xl bg-mist px-4 py-1 md:rounded-2xl md:border md:border-line md:bg-surface md:p-6">
+      {/* A phone shows no heading, as in the mockup, but screen readers still hear the table's name. */}
+      <h2 id="product-info" className="text-lg font-semibold max-md:sr-only">
+        Thông tin
+      </h2>
+      <table className="w-full md:mt-3">
+        <tbody>
+          {rows.map(([label, value]) => (
+            <tr key={label} className="border-b border-line last:border-0">
+              <th scope="row" className="py-3 pr-4 text-left font-normal text-ink-soft">
+                {label}
+              </th>
+              <td className="py-3 text-right font-semibold">{value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
 function ProductDetail({ catalog, product }: { catalog: Catalog; product: Product }) {
   const { add, getQty, setOpen } = useCart()
   const router = useRouter()
@@ -175,13 +204,15 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-        <section aria-labelledby="product-description" className="rounded-2xl border border-line bg-surface p-6">
+      {/* On a phone one white card holds the description and the table; from 768 px each is its own card. */}
+      <div className="mt-8 grid grid-cols-1 gap-6 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:p-6 md:grid-cols-2">
+        <section aria-labelledby="product-description" className="md:rounded-2xl md:border md:border-line md:bg-surface md:p-6">
           <h2 id="product-description" className="text-lg font-semibold">
             Mô tả sản phẩm
           </h2>
           <p className="mt-3 leading-relaxed">{product.description}</p>
         </section>
+        <ProductInfo product={product} pack={pack} />
       </div>
     </>
   )

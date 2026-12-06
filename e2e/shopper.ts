@@ -14,3 +14,12 @@ export const placeOrder = (page: Page) => page.getByRole('button', { name: /^(Đ
 
 /** Waits for the server to answer the next cart change or order. */
 export const answered = (page: Page) => page.waitForResponse((r) => r.request().method() === 'POST' && Boolean(r.request().headers()['next-action']))
+
+export const productInfo = (page: Page) => page.getByRole('region', { name: 'Thông tin', exact: true })
+
+/** The product page's Thông tin table as screen readers pair it: each row's label with its value. */
+export async function productInfoRows(page: Page): Promise<string[][]> {
+  const rows = productInfo(page).getByRole('row')
+  await rows.first().waitFor()
+  return Promise.all((await rows.all()).map(async (row) => [await row.getByRole('rowheader').innerText(), await row.getByRole('cell').innerText()]))
+}
