@@ -46,6 +46,8 @@ export interface Product {
   categorySlug: string
   subcategorySlug: string
   description: string
+  origin?: string // where it comes from, set only once entered
+  storage?: string // how to store it, set only once entered
   /** Only the packs for sale, in their order. A product with none isn't in the catalog. */
   packs: Pack[]
   image: string | null

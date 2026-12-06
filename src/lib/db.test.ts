@@ -77,6 +77,13 @@ describe('the starting catalog (R3)', () => {
     expect(filled).toEqual({ products: 0, packs: 0 })
   })
 
+  it('leaves every origin and storage text empty, except Nước ép cam’s storage, moved out of its description (product-details R4, R6)', async () => {
+    const filled = await sql`select name, description, origin, storage from products where origin <> '' or storage <> ''`
+    expect(filled).toEqual([
+      { name: 'Nước ép cam', description: 'Nước cam ép nguyên chất, không thêm đường.', origin: '', storage: 'Bảo quản lạnh' },
+    ])
+  })
+
   it('orders the packs of Nước suối tinh khiết Chai 500 ml, Lốc 6 chai, Thùng 24 chai (R23)', async () => {
     const packs = await sql`
       select v.label from product_variants v join products p on p.id = v.product_id
@@ -95,7 +102,7 @@ describe('getCatalog', () => {
   // These tests change the starting catalog, so each one puts it back.
   afterEach(async () => {
     await sql`update product_variants set is_active = true, sold_by = 'each', barcode = null, attributes = '{}'`
-    await sql`update products set brand = null, attributes = '{}'`
+    await sql`update products set brand = null, attributes = '{}', origin = ''`
   })
 
   it('holds exactly the 24 products of the spec appendix, with their packs, prices, old prices and stock (R3)', async () => {
@@ -164,5 +171,16 @@ describe('getCatalog', () => {
     await sql`update products set brand = 'Lavie', attributes = '{"origin": "Đà Lạt"}' where slug = 'nuoc-suoi-tinh-khiet'`
     await sql`update product_variants set barcode = '8934588012112', attributes = '{"origin": "Đà Lạt"}' where product_id = 9`
     expect(await getCatalog()).toEqual(before)
+  })
+
+  it('reads a product’s origin and storage text, and leaves out the ones not entered (product-details R3, R4)', async () => {
+    await sql`update products set origin = 'Đà Lạt' where slug = 'nuoc-suoi-tinh-khiet'`
+    const { products } = await getCatalog()
+    const water = products.find((p) => p.slug === 'nuoc-suoi-tinh-khiet')
+    const juice = products.find((p) => p.slug === 'nuoc-ep-cam')
+    expect(water?.origin).toBe('Đà Lạt')
+    expect(water).not.toHaveProperty('storage')
+    expect(juice?.storage).toBe('Bảo quản lạnh')
+    expect(juice).not.toHaveProperty('origin')
   })
 })

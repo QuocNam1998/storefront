@@ -32,6 +32,8 @@ interface ProductRow {
   slug: string
   name: string
   description: string
+  origin: string
+  storage: string
   image_url: string | null
   category_slug: string
   subcategory_slug: string
@@ -56,20 +58,27 @@ export function toPack(row: PackRow): Pack {
   return pack
 }
 
+function toProduct(row: ProductRow, packs: Pack[]): Product {
+  const product: Product = {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    categorySlug: row.category_slug,
+    subcategorySlug: row.subcategory_slug,
+    description: row.description,
+    image: row.image_url,
+    packs,
+  }
+  if (row.origin) product.origin = row.origin
+  if (row.storage) product.storage = row.storage
+  return product
+}
+
 function toProducts(productRows: ProductRow[], packRows: PackRow[]): Product[] {
   const packs = new Map<number, Pack[]>()
   for (const row of packRows) packs.set(row.product_id, [...(packs.get(row.product_id) ?? []), toPack(row)])
   return productRows
-    .map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      name: row.name,
-      categorySlug: row.category_slug,
-      subcategorySlug: row.subcategory_slug,
-      description: row.description,
-      image: row.image_url,
-      packs: packs.get(row.id) ?? [],
-    }))
+    .map((row) => toProduct(row, packs.get(row.id) ?? []))
     .filter((product) => product.packs.length > 0)
 }
 
@@ -83,7 +92,7 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
   const [categoryRows, productRows, packRows] = await withTimeout(Promise.all([
     sql<CategoryRow[]>`select id, parent_id, slug, name from categories order by position, id`,
     sql<ProductRow[]>`
-      select p.id, p.slug, p.name, p.description, p.image_url, sub.slug as subcategory_slug, cat.slug as category_slug
+      select p.id, p.slug, p.name, p.description, p.origin, p.storage, p.image_url, sub.slug as subcategory_slug, cat.slug as category_slug
       from products p
       join categories sub on sub.id = p.category_id
       join categories cat on cat.id = sub.parent_id
