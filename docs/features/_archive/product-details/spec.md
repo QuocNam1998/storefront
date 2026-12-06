@@ -4,9 +4,9 @@
 
 ## Problem
 
-Shoppers in a small grocery often ask where a product comes from and how to keep it once opened. The product page from [ui-redesign](../_archive/ui-redesign/spec.md) has room for this beside the description, as the mockups in `designs/` show, but the store has no origin or storage text yet. This feature was split out of ui-redesign (its R17) so the rest of the redesign could ship without waiting for that text.
+Shoppers in a small grocery often ask where a product comes from and how to keep it once opened. The product page from [ui-redesign](../ui-redesign/spec.md) has room for this beside the description, as the mockups in `designs/` show, but the store has no origin or storage text yet. This feature was split out of ui-redesign (its R17) so the rest of the redesign could ship without waiting for that text.
 
-Since then the catalog has moved into the database ([integrate-real-service](../_archive/integrate-real-service/spec.md)). Thy will enter each product's origin and storage text through the admin pages (a later feature), so the store has to show the text whenever a product has it, and look right when it doesn't.
+Since then the catalog has moved into the database ([integrate-real-service](../integrate-real-service/spec.md)). Thy will enter each product's origin and storage text through the admin pages (a later feature), so the store has to show the text whenever a product has it, and look right when it doesn't.
 
 ## Goals
 

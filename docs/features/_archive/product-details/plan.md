@@ -4,7 +4,7 @@ Spec: [spec.md](spec.md)
 
 ## Approach
 
-Origin and storage become two text columns on `products`, empty by default ([decision 0011](../../decisions/0011-product-origin-and-storage-columns.md)). They aren't keys in `attributes`, so integrate-real-service R27 and its browser test stay as they are. A new migration adds the columns and moves `Bảo quản lạnh.` out of `Nước ép cam`'s description into its storage text (R6). The migration must be new, because `0002` has already run in production.
+Origin and storage become two text columns on `products`, empty by default ([decision 0011](../../../decisions/0011-product-origin-and-storage-columns.md)). They aren't keys in `attributes`, so integrate-real-service R27 and its browser test stay as they are. A new migration adds the columns and moves `Bảo quản lạnh.` out of `Nước ép cam`'s description into its storage text (R6). The migration must be new, because `0002` has already run in production.
 
 `getCatalog()` in `src/lib/db.ts` reads both columns. `Product` in `src/data/catalog.ts` gets optional `origin` and `storage`, set only when the text isn't empty. That follows `Pack.itemLabel`, which `toPack` also sets only when present. So the page shows a row only for text it has (R3), and the hand-made test catalog in `src/test/catalog.ts` needs no change.
 
