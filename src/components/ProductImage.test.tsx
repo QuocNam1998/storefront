@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ProductImage, TRUSTED_IMAGE_HOSTS } from '@/components/ProductImage'
+import { ProductImage } from '@/components/ProductImage'
+import { TRUSTED_IMAGE_HOSTS } from '@/lib/store'
 import { testProduct } from '@/test/catalog'
 
 const chips = testProduct('khoai-tay-chien-vi-tao-bien')

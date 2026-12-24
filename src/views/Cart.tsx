@@ -6,7 +6,7 @@ import { FreeDeliveryProgress } from '@/components/FreeDeliveryProgress'
 import { CartPageSkeleton } from '@/components/Skeletons'
 import { Button } from '@/components/ui/button'
 import { formatPrice } from '@/lib/store'
-import { useCart } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
 
 export function Cart() {
   const { loaded, lines, subtotal } = useCart()

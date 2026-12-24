@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CartProvider, useCart } from '@/store/cart'
+import { CartProvider } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
 import { changeCart, closeStore, loadCart, resetCartServer } from '@/test/cart-server'
 import { testProduct } from '@/test/catalog'
 

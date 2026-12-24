@@ -1,10 +1,12 @@
 'use client'
 
-import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useOptimistic, useState, type ReactNode } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useState, type ReactNode } from 'react'
 import type { Pack } from '@/data/catalog'
 import { changeCart, loadCart } from '@/lib/actions'
 import type { CartLine, CartProduct } from '@/lib/carts'
 import { lineLimit } from '@/lib/store'
+import { currentAddress } from '@/lib/utils'
+import { CartContext, type CartContextValue } from '@/store/cart-context'
 
 // Where the store kept the cart and orders before they moved to the server. The cart is read once, moved, then removed
 // (R9). The orders are only removed, never read (R13).
@@ -12,29 +14,6 @@ const OLD_CART_KEY = 'thy-store.cart'
 const OLD_ORDERS_KEY = 'thy-store.orders'
 // How long the "couldn't update" message stays (R16).
 const NOTICE_MS = 5000
-
-interface CartContextValue {
-  /** False until the server has sent the cart, which happens once the page has loaded in the browser. */
-  loaded: boolean
-  lines: CartLine[]
-  count: number
-  subtotal: number
-  isOpen: boolean
-  setOpen: (open: boolean) => void
-  add: (product: CartProduct, pack: Pack, qty: number) => void
-  getQty: (packId: number) => number
-  setQty: (packId: number, qty: number) => void
-  remove: (packId: number) => void
-  /** Puts in the cart the server sent back from checkout: empty once an order is placed, or with fresh prices. */
-  replace: (lines: CartLine[]) => void
-  /** True for a few seconds after the server couldn't save a change. */
-  notice: boolean
-  /** The address the shopper was on when the closed store refused a change or an order, or null (implement-admin-feature R40). */
-  closedAt: string | null
-  storeClosed: (from: string) => void
-}
-
-const CartContext = createContext<CartContextValue | null>(null)
 
 interface Change {
   product: CartProduct
@@ -48,9 +27,6 @@ function withChange(lines: CartLine[], { product, pack, qty }: Change): CartLine
   if (!lines.some((l) => l.packId === pack.id)) return [...lines, line]
   return lines.map((l) => (l.packId === pack.id ? line : l))
 }
-
-/** Where the shopper is now. Taken before a change is sent, so a move made meanwhile (Mua ngay) doesn't change it. */
-export const currentAddress = () => window.location.pathname + window.location.search
 
 /** The cart the previous version of the store saved in this browser, if there is one. Its orders are dropped. */
 function readOldCart(): unknown {
@@ -133,10 +109,4 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [loaded, lines, isOpen, change, notice, closedAt])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
-}
-
-export function useCart() {
-  const ctx = useContext(CartContext)
-  if (!ctx) throw new Error('useCart must be used inside <CartProvider>')
-  return ctx
 }

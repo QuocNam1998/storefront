@@ -1,31 +1,18 @@
 'use client'
 
-import { BadgePercent, Search, ShoppingBasket, ShoppingCart } from 'lucide-react'
+import { Search, ShoppingBasket, ShoppingCart } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, use, useState, type FormEvent } from 'react'
 import { CountSkeleton } from '@/components/Skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { categoryLook, dealProducts, productsInCategory, subcategoryIcon, type Catalog } from '@/data/catalog'
+import { navLinks, type Catalog } from '@/data/catalog'
 import { DELIVERY_PROMISE, FREE_DELIVERY_RULE } from '@/lib/store'
-import { useCart } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
 import { cn } from '@/lib/utils'
 
 const STORE_NAME = 'Cửa hàng của Thy'
-
-export function navLinks(catalog: Catalog) {
-  return [
-    ...catalog.categories.map((c) => ({
-      to: `/c/${c.slug}`,
-      label: c.name,
-      icon: subcategoryIcon(c.subcategories[0]?.slug),
-      ...categoryLook(c.slug),
-      count: productsInCategory(catalog, c.slug).length,
-    })),
-    { to: '/deals', label: 'Ưu đãi', icon: BadgePercent, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: dealProducts(catalog).length },
-  ]
-}
 
 function SearchForm({ current }: { current: string }) {
   const router = useRouter()

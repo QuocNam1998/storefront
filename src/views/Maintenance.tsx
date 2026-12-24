@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { StoreLogo } from '@/components/SiteChrome'
 import { Button } from '@/components/ui/button'
-import { useCart } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
 
 /**
  * Takes the place of the whole page once the closed store refuses a change or an order. It has no links into the store,

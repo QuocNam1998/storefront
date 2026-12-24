@@ -33,6 +33,12 @@ export const STOCK_TEXT: Record<StockLevel, string | null> = { in: null, low: 'S
 /** Said when a cart line already holds everything the pack has left (R6). */
 export const STOCK_LIMIT_TEXT = 'Đã đạt số lượng còn trong kho'
 
+/**
+ * The hosts, besides the store itself, whose images the store shows (R21). Any other address shows the placeholder
+ * and is never requested. The admin feature adds its image storage here.
+ */
+export const TRUSTED_IMAGE_HOSTS: string[] = []
+
 /** The most a cart line can hold of a pack: what is left of it, and never more than 99 (R6). */
 export function lineLimit(stock: number): number {
   return Math.min(stock, MAX_QTY)

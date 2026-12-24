@@ -13,7 +13,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { placeOrder } from '@/lib/actions'
 import { EMPTY, OTHER, problemText, PROVINCES, validate, type Errors, type Form } from '@/lib/checkout'
 import { DELIVERY_PROMISE, deliveryFee, formatPrice } from '@/lib/store'
-import { currentAddress, useCart } from '@/store/cart'
+import { currentAddress } from '@/lib/utils'
+import { useCart } from '@/store/cart-context'
 
 export function Checkout() {
   const { loaded, lines, subtotal, replace, storeClosed } = useCart()
