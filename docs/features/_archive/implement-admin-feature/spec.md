@@ -4,7 +4,7 @@
 
 ## Problem
 
-Since [integrate-real-service](../_archive/integrate-real-service/spec.md), the catalog, stock and orders live in the database, and Thy can change them only by editing the database directly. Several shipped features left work for "the admin pages": the real stock counts, SKUs and barcodes (integrate-real-service R3), each product's origin and storage text ([product-details](../_archive/product-details/spec.md)), and the catalog itself. Thy also has no way to see the orders shoppers place, or to keep track of which ones she has confirmed, sent out or delivered. Shoppers, for their part, can't tell what has happened to an order after placing it.
+Since [integrate-real-service](../integrate-real-service/spec.md), the catalog, stock and orders live in the database, and Thy can change them only by editing the database directly. Several shipped features left work for "the admin pages": the real stock counts, SKUs and barcodes (integrate-real-service R3), each product's origin and storage text ([product-details](../product-details/spec.md)), and the catalog itself. Thy also has no way to see the orders shoppers place, or to keep track of which ones she has confirmed, sent out or delivered. Shoppers, for their part, can't tell what has happened to an order after placing it.
 
 Thy runs the shop alone, from her phone at the counter and from a computer, so the admin pages need to work on both, behind a single password only she knows.
 
@@ -29,7 +29,7 @@ While Thy is updating the catalog, shoppers keep shopping. A sale can change a p
 - Telling the shopper about a status change by email, SMS or any other message. The shopper sees it only by opening their order's link.
 - Deleting a product or pack for good. Removing one only hides it (R17, R19).
 - Changing the store's rules (delivery fee, free-delivery threshold, delivery promise, the low-stock level), bulk import or export, reports, or a history of who changed what.
-- An admin interface in any language but Vietnamese ([decision 0004](../../decisions/0004-vietnamese-only-interface.md)).
+- An admin interface in any language but Vietnamese ([decision 0004](../../../decisions/0004-vietnamese-only-interface.md)).
 - Linking to the admin pages from the store. Thy opens them by their address.
 - Closing or reopening the store by itself: on a schedule, after a time limit, when a form opens, or when a save works. Only Thy's button changes it (R37, R39).
 - Changing the maintenance page's message from the admin pages.

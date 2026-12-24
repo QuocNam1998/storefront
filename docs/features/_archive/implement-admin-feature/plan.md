@@ -1,6 +1,6 @@
 # implement-admin-feature: plan
 
-Spec: [spec.md](spec.md). Decisions: [0012](../../decisions/0012-admin-sign-in-with-one-password.md) (sign-in), [0013](../../decisions/0013-store-and-admin-layouts.md) (store and admin layouts), [0014](../../decisions/0014-order-status-hidden-products-closed-store.md) (order status, hidden products, the closed store). All three accepted by David on 2026-12-23. The plan also follows [0009](../../decisions/0009-store-tables.md) (tables), [0010](../../decisions/0010-wait-300-ms-then-stream-page-data.md) (pages wait 300 ms, then stream) and [0011](../../decisions/0011-product-origin-and-storage-columns.md) (origin and storage columns).
+Spec: [spec.md](spec.md). Decisions: [0012](../../../decisions/0012-admin-sign-in-with-one-password.md) (sign-in), [0013](../../../decisions/0013-store-and-admin-layouts.md) (store and admin layouts), [0014](../../../decisions/0014-order-status-hidden-products-closed-store.md) (order status, hidden products, the closed store). All three accepted by David on 2026-12-23. The plan also follows [0009](../../../decisions/0009-store-tables.md) (tables), [0010](../../../decisions/0010-wait-300-ms-then-stream-page-data.md) (pages wait 300 ms, then stream) and [0011](../../../decisions/0011-product-origin-and-storage-columns.md) (origin and storage columns).
 
 R14 was corrected on 2026-12-23 with David: an admin stock change works like a sale, so carts keep their quantity and checkout names the shortfall (integrate-real-service R7 unchanged).
 
