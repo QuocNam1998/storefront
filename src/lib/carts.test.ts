@@ -9,6 +9,8 @@ afterAll(() => sql.end())
 // These tests change packs, so each one puts the starting catalog back.
 afterEach(async () => {
   await sql`update product_variants set is_active = true, sold_by = 'each'`
+  await sql`update products set hidden = false`
+  await sql`update store_state set open = true`
   await sql`update product_variants set stock = 100 where sku = 'nuoc-suoi-tinh-khiet-chai-500ml'`
 })
 
@@ -72,6 +74,35 @@ describe('setLine and readCart', () => {
     expect(await readCart(shopper)).toEqual([])
     await sql`update product_variants set is_active = true where sku = ${CRATE}`
     expect(await readCart(shopper)).toEqual([])
+  })
+
+  it('never add a pack of a hidden product, and drop a line once its product is hidden (implement-admin-feature R18)', async () => {
+    const [shopper, other] = [randomUUID(), randomUUID()]
+    await setLine(shopper, await packId(CRATE), 1)
+    await sql`update products set hidden = true where slug = 'nuoc-suoi-tinh-khiet'`
+    await setLine(other, await packId(BOTTLE), 1)
+    expect(await readCart(other)).toEqual([])
+    expect(await readCart(shopper)).toEqual([])
+    await sql`update products set hidden = false where slug = 'nuoc-suoi-tinh-khiet'`
+    expect(await readCart(shopper)).toEqual([])
+  })
+
+  it('leave out a line no longer for sale while the store is closed, and drop it once it’s open (implement-admin-feature R40)', async () => {
+    const shopper = randomUUID()
+    await setLine(shopper, await packId(BOTTLE), 1)
+    await setLine(shopper, await packId(CRATE), 1)
+    await sql`update product_variants set is_active = false where sku = ${CRATE}`
+    await sql`update store_state set open = false`
+    expect((await readCart(shopper)).map((l) => l.pack.label)).toEqual(['Chai 500 ml'])
+    const [kept] = await sql<{ count: number }[]>`select count(*)::int as count from cart_items where shopper_id = ${shopper}`
+    expect(kept.count).toBe(2)
+    await sql`update store_state set open = true`
+    await sql`update product_variants set is_active = true where sku = ${CRATE}`
+    expect((await readCart(shopper)).map((l) => l.pack.label)).toEqual(['Chai 500 ml', 'Thùng 24 chai'])
+    await sql`update product_variants set is_active = false where sku = ${CRATE}`
+    await readCart(shopper)
+    const [left] = await sql<{ count: number }[]>`select count(*)::int as count from cart_items where shopper_id = ${shopper}`
+    expect(left.count).toBe(1)
   })
 
   it('drop a line whose product was deleted (R8)', async () => {

@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { amountToFreeDelivery, deliveryFee, discountPercent, formatPrice, formatUnitPrice, stockLevel, unitPrice } from '@/lib/store'
+import {
+  amountToFreeDelivery,
+  deliveryFee,
+  discountPercent,
+  formatOrderTime,
+  formatPrice,
+  formatUnitPrice,
+  keepsDeliveryPromise,
+  nextStatus,
+  ORDER_STATUS,
+  stockLevel,
+  unitPrice,
+  type OrderStatus,
+} from '@/lib/store'
 
 // Prices put a non-breaking space before ₫.
 const nbsp = ' '
@@ -73,5 +86,29 @@ describe('stockLevel', () => {
     expect(stockLevel(10)).toBe('low')
     expect(stockLevel(1)).toBe('low')
     expect(stockLevel(0)).toBe('out')
+  })
+})
+
+describe('keepsDeliveryPromise (implement-admin-feature R31)', () => {
+  it('holds while the order is Mới or Đã xác nhận, and for no other status', () => {
+    const statuses: OrderStatus[] = ['new', 'confirmed', 'shipping', 'delivered', 'cancelled']
+    expect(statuses.filter(keepsDeliveryPromise).map((s) => ORDER_STATUS[s])).toEqual(['Mới', 'Đã xác nhận'])
+  })
+})
+
+describe('nextStatus (implement-admin-feature R28)', () => {
+  it('moves one step forward from Mới to Đã giao, and nowhere from Đã giao or Đã hủy', () => {
+    const statuses: OrderStatus[] = ['new', 'confirmed', 'shipping', 'delivered', 'cancelled']
+    expect(statuses.map((s) => nextStatus(s))).toEqual(['confirmed', 'shipping', 'delivered', null, null])
+  })
+})
+
+describe('formatOrderTime (implement-admin-feature R26)', () => {
+  it('writes the time in Vietnam, day first', () => {
+    expect(formatOrderTime('2026-12-14T02:05:00Z')).toBe('14/12/2026 09:05')
+  })
+
+  it('moves to the next day after 17:00 UTC', () => {
+    expect(formatOrderTime('2026-12-31T17:30:00Z')).toBe('01/01/2027 00:30')
   })
 })

@@ -14,7 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { getCategoryBySlug, similarProducts, type Catalog, type Pack, type Product } from '@/data/catalog'
 import { DELIVERY_PROMISE, FREE_DELIVERY_RULE, formatPrice, formatUnitPrice, lineLimit, STOCK_TEXT, stockLevel } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { useCart } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
 
 function PackChoice({ product, pack, onChange }: { product: Product; pack: Pack; onChange: (packId: number) => void }) {
   return (

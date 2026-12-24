@@ -7,7 +7,7 @@ import { QuantityStepper, StockLimitNote } from '@/components/QuantityStepper'
 import { Button } from '@/components/ui/button'
 import type { Product } from '@/data/catalog'
 import { formatPrice, formatUnitPrice, lineLimit, STOCK_TEXT, stockLevel } from '@/lib/store'
-import { useCart } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
 
 /** Shows the product's first pack, and adds it straight from the tile. */
 export function ProductTile({ product }: { product: Product }) {
