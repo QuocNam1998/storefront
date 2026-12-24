@@ -12,8 +12,14 @@ export async function fillCheckout(page: Page, name = 'Nguyễn Thị Lan') {
 
 export const placeOrder = (page: Page) => page.getByRole('button', { name: /^(Đặt hàng|Đang đặt hàng…)$/ }).click()
 
-/** Waits for the server to answer the next cart change or order. */
-export const answered = (page: Page) => page.waitForResponse((r) => r.request().method() === 'POST' && Boolean(r.request().headers()['next-action']))
+/**
+ * Waits for the server to answer the next cart change or order sent from now on. The cart's own load, already on its
+ * way when the page opens, doesn't count: its answer can come first and let a test move on before the change is saved.
+ */
+export async function answered(page: Page) {
+  const request = await page.waitForRequest((r) => r.method() === 'POST' && Boolean(r.headers()['next-action']))
+  return request.response()
+}
 
 export const productInfo = (page: Page) => page.getByRole('region', { name: 'Thông tin', exact: true })
 

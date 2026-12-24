@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { TEST_DATABASE_URL } from './db/db.mjs'
+import { TEST_ADMIN_PASSWORD, TEST_DATABASE_URL } from './db/db.mjs'
 import { CONTROL_PORT, PROXY_PORT } from './e2e/db-proxy.mjs'
 
 const isCI = Boolean(process.env.CI)
@@ -39,7 +39,7 @@ export default defineConfig({
       // and now and then answers with an error.
       command: 'pnpm build && pnpm start --port 5173',
       url: 'http://localhost:5173',
-      env: { DATABASE_URL: TEST_DATABASE_URL.replace(':5433/', `:${PROXY_PORT}/`) },
+      env: { DATABASE_URL: TEST_DATABASE_URL.replace(':5433/', `:${PROXY_PORT}/`), ADMIN_PASSWORD: TEST_ADMIN_PASSWORD },
       // In CI, always test a server this run started, never one left over from something else.
       reuseExistingServer: !isCI,
     },

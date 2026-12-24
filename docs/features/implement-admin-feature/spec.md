@@ -1,12 +1,14 @@
 # implement-admin-feature
 
-> Admin pages where Thy signs in with the shop's password to manage the catalog (categories, products and packs) and move orders from new to delivered, while shoppers see their order's status on its page.
+> Admin pages where Thy signs in with the shop's password to manage the catalog (categories, products and packs) and move orders from new to delivered, while shoppers see their order's status on its page. Thy can close the store for maintenance while she updates it, and reopen it when she's done.
 
 ## Problem
 
 Since [integrate-real-service](../_archive/integrate-real-service/spec.md), the catalog, stock and orders live in the database, and Thy can change them only by editing the database directly. Several shipped features left work for "the admin pages": the real stock counts, SKUs and barcodes (integrate-real-service R3), each product's origin and storage text ([product-details](../_archive/product-details/spec.md)), and the catalog itself. Thy also has no way to see the orders shoppers place, or to keep track of which ones she has confirmed, sent out or delivered. Shoppers, for their part, can't tell what has happened to an order after placing it.
 
 Thy runs the shop alone, from her phone at the counter and from a computer, so the admin pages need to work on both, behind a single password only she knows.
+
+While Thy is updating the catalog, shoppers keep shopping. A sale can change a pack's stock while she has it open, and shoppers can see a half-finished change, such as a new price without its pack. For a bigger update she wants to close the store, make her changes, and open it again when everything is right.
 
 ## Goals
 
@@ -15,6 +17,7 @@ Thy runs the shop alone, from her phone at the counter and from a computer, so t
 - Thy adds, renames, reorders and removes categories and subcategories.
 - Thy sees every order and moves it through `Mới` → `Đã xác nhận` → `Đang giao` → `Đã giao`, or cancels it, which puts its packs back in stock.
 - Shoppers see their order's current status on its confirmation page.
+- Thy closes the store for maintenance from any admin page, and it stays closed until she reopens it. While it's closed, shoppers can still browse and open their order links, but can't change their cart or place an order.
 
 ## Non-goals
 
@@ -28,6 +31,8 @@ Thy runs the shop alone, from her phone at the counter and from a computer, so t
 - Changing the store's rules (delivery fee, free-delivery threshold, delivery promise, the low-stock level), bulk import or export, reports, or a history of who changed what.
 - An admin interface in any language but Vietnamese ([decision 0004](../../decisions/0004-vietnamese-only-interface.md)).
 - Linking to the admin pages from the store. Thy opens them by their address.
+- Closing or reopening the store by itself: on a schedule, after a time limit, when a form opens, or when a save works. Only Thy's button changes it (R37, R39).
+- Changing the maintenance page's message from the admin pages.
 
 ## Changes to archived requirements
 
@@ -42,12 +47,14 @@ From integrate-real-service:
 - **R23** (the catalog's shape): a product can also be hidden (R17). The admin pages never put a product in a store category or add a third category level (R22).
 - **R25** (a pack that isn't active isn't for sale): a hidden product counts the same as if every one of its packs were inactive (R18).
 
+From every archived feature: each requirement about a store page other than the order confirmation holds only while the store is open. While it's closed, those pages still show, with a banner (R38), and cart changes and orders are refused with the maintenance page (R40).
+
 ## Requirements
 
 **Signing in**
 
-- **R1.** The admin pages live under `/admin`. Opening any of them without being signed in shows the sign-in page, and signing in there opens the page that was asked for (`/admin` for the sign-in page itself).
-- **R2.** The sign-in page asks only for the password. The password is kept in the site's settings on the host, never in the code or the database. With the right password, Thy is signed in on that browser for 30 days, or until she signs out. With a wrong one, the page says `Sai mật khẩu.`, empties the field and puts focus back in it. If no password is set on the host, no password signs in.
+- **R1.** The admin pages live under `/admin`. Opening any of them without being signed in shows the sign-in page, and signing in there opens the page that was asked for (`/admin` for the sign-in page itself). `/admin` shows the orders list, filtered to open orders (R26).
+- **R2.** The sign-in page asks only for the password. The password is kept in the site's settings on the host, never in the code or the database. With the right password, Thy is signed in on that browser for 7 days, or until she signs out. With a wrong one, the page says `Sai mật khẩu.`, empties the field and puts focus back in it. If no password is set on the host, no password signs in.
 - **R3.** Every admin page has a `Đăng xuất` control. After signing out, opening any admin page shows the sign-in page again.
 - **R4.** The server refuses every admin read and change from a browser that isn't signed in, even one sent straight to the server and not through the admin pages. Nothing is shown or changed.
 - **R5.** Admin pages, the sign-in page included, tell search engines not to index them. Nothing in the store links to them.
@@ -67,7 +74,7 @@ From integrate-real-service:
   - another pack already has the SKU.
 - **R12.** Thy can change the order of a product's packs. The first pack for sale is the one tiles show and add, as today.
 - **R13.** A change Thy saves to a product or pack shows in the store on the next page load: name, description, origin, storage, subcategory, order, label, unit price, price, deal (with its badge and old price), stock note and `Hết hàng` all follow (integrate-real-service R4). A price change reaches carts and checkout as integrate-real-service R29 already describes.
-- **R14.** Setting a pack's stock to 0 shows it as `Hết hàng`, and setting it at or below 10 shows `Sắp hết hàng`, as the store rules already say. Setting stock above what shoppers have in their carts doesn't change their carts. Setting it below a cart's quantity lowers that cart line at its next load, as for a sale (integrate-real-service R6).
+- **R14.** Setting a pack's stock to 0 shows it as `Hết hàng`, and setting it at or below 10 shows `Sắp hết hàng`, as the store rules already say. A stock change never changes shoppers' carts, as for a sale: a cart holding more than is now in stock keeps its quantity, and checkout names the shortfall and saves no order (integrate-real-service R7).
 - **R15.** A save that works says `Đã lưu.` and leaves Thy on the same page. A save that's refused changes nothing, marks each field at fault with its reason, and moves focus to the first one. If the server can't be reached or fails, nothing changes and the page says `Không lưu được. Vui lòng thử lại.`, keeping what she typed.
 - **R16.** While a save is being sent, its button reads `Đang lưu…` and can't be pressed again.
 - **R17.** Thy can hide a product and show a hidden one again. Hiding asks for no confirmation and keeps all the product's details and packs.
@@ -103,10 +110,21 @@ From integrate-real-service:
 - **R35.** Every admin control can be reached and used with the keyboard, in reading order, with a visible focus ring. Reordering works without dragging. Confirmations take focus when they open, close with `Esc`, and return focus to the control that opened them. Screen readers announce `Đã lưu.`, the failure messages and the sign-in error when they appear. The automated accessibility checks pass on each admin page and on the sign-in page at both widths.
 - **R36.** No admin page writes an error or warning to the browser console when the service is working.
 
+**Maintenance mode**
+
+- **R37.** Every admin page shows whether the store is open, with one control. While it's open, the control reads `Đóng cửa hàng để cập nhật`. While it's closed, a banner at the top says `Cửa hàng đang đóng. Khách xem được nhưng chưa đặt hàng được.` and the control reads `Mở lại cửa hàng`. Pressing it changes the store at once, with no confirmation.
+- **R38.** While the store is closed, shoppers can still read everything: every store page, the cart, checkout and order links (`/order/<code>`) open as usual, with a banner at the top saying `Cửa hàng đang cập nhật, tạm thời chưa nhận đơn.` The admin pages and the sign-in page don't show it.
+- **R39.** The store stays closed until Thy presses `Mở lại cửa hàng`. Saving forms, signing out, closing the browser or the site restarting don't reopen it. Once it's reopened, every store page shows as usual on its next load.
+- **R40.** While the store is closed, every shopper action that writes is refused: adding to the cart (from a tile, a product page or `Mua ngay`), changing a quantity, removing a line, and placing an order. Nothing is saved, and the page is replaced with the maintenance page: the store's logo, `Cửa hàng đang cập nhật`, `Vui lòng quay lại sau ít phút.` and a `Tải lại` button that reloads the address they were on. It has no search, cart or category links. What they typed on checkout is lost. This holds for a page opened before the store closed too, and the server refuses these actions even when they're sent straight to it. Shoppers' carts on the server stay as they were. A cart the old store saved in the browser stays there and is moved only once the store is open.
+- **R41.** Every admin page and form works the same whether the store is open or closed. Closing or reopening the store changes no product, pack, category, order, stock or cart.
+- **R42.** Pressing the control sets the store to the state the control names. If a page opened earlier shows a stale state, and the store already is in that state, nothing changes. Either way, the page then shows the store's current state.
+- **R43.** The maintenance page and the banner follow R34 to R36 at 412 px and 1280 px: no sideways scrolling, `Tải lại` reachable and usable with the keyboard with a visible focus ring, no accessibility violations and no console errors or warnings.
+- **R44.** Closing the store doesn't change what search engines see. Store pages load with their usual content and status, and the maintenance page never shows when a page loads, only after a refused action (R40).
+
 ## Acceptance criteria
 
-- **R1:** Given a browser that isn't signed in, when I open `/admin/orders`, then I see the sign-in page. When I sign in, then I'm on `/admin/orders`.
-- **R2:** Given the sign-in page, when I enter a wrong password, then it says `Sai mật khẩu.`, the field is empty and focused, and I'm not signed in. When I enter the right one, then I'm signed in, and I still am after closing and reopening the browser. Given a host with no admin password set, when I enter any password, then I'm not signed in.
+- **R1:** Given a browser that isn't signed in, when I open `/admin/orders`, then I see the sign-in page. When I sign in, then I'm on `/admin/orders`. Given I'm signed in, when I open `/admin`, then I see the orders list filtered to open orders.
+- **R2:** Given the sign-in page, when I enter a wrong password, then it says `Sai mật khẩu.`, the field is empty and focused, and I'm not signed in. When I enter the right one, then I'm signed in, and I still am after closing and reopening the browser. Given 7 days have passed since I signed in, when I open an admin page, then I see the sign-in page. Given a host with no admin password set, when I enter any password, then I'm not signed in.
 - **R3:** Given I'm signed in, when I press `Đăng xuất` and then open `/admin`, then I see the sign-in page.
 - **R4:** Given a browser that isn't signed in, when it sends a product save, a status change or an orders read straight to the server, then the server refuses it and the database is unchanged.
 - **R5:** Given the sign-in page and every admin page, then each tells search engines not to index it, and no store page has a link to `/admin`.
@@ -118,7 +136,7 @@ From integrate-real-service:
 - **R11:** When I save a pack with price `0`, a deal price equal to the price, stock `-1`, size `0`, or the SKU of another pack, then each is refused and its field says why, and the pack is unchanged.
 - **R12:** When I move `Lốc 6 chai` to the top of `Nước suối tinh khiết`'s packs, then its tile in the store shows and adds `Lốc 6 chai`.
 - **R13:** When I set `Chai 500 ml`'s deal price to 4.000 ₫ (regular price 5.000 ₫), then the store shows 4.000 ₫ with 5.000 ₫ struck through and the product is on the deals page. When I change the description, then the product page shows the new one on its next load.
-- **R14:** When I set a pack's stock to 0, then the store shows it as `Hết hàng`. When I set it to 3 while a cart holds 5 of it, then that cart holds 3 on its next load.
+- **R14:** When I set a pack's stock to 0, then the store shows it as `Hết hàng`. When I set it to 3 while a cart holds 5 of it, then that cart still holds 5 on its next load, and placing the order saves nothing and says `chỉ còn 3`.
 - **R15:** When a save works, then `Đã lưu.` shows and is announced. When the database is unreachable during a save, then the page says `Không lưu được. Vui lòng thử lại.`, my typing is still there and nothing changed.
 - **R16:** Given a slow save, then its button reads `Đang lưu…` and pressing it again sends nothing.
 - **R17:** When I hide a product, then no confirmation is asked. When I show it again, then its details and packs are as they were.
@@ -140,6 +158,14 @@ From integrate-real-service:
 - **R34:** Given every admin page at 412 px and 1280 px, then none scrolls sideways, and the phone orders list shows each order's number, time, name, phone, total and status.
 - **R35:** When I sign in, filter orders, open an order, cancel it, edit a pack, reorder packs and delete an empty subcategory using only the keyboard, then each works, focus is always visible, and each confirmation takes focus, closes with `Esc` and returns focus. The accessibility checks report no violations on any admin page at either width.
 - **R36:** Given the admin pages visited with the service working, then the browser console has no errors or warnings.
+- **R37:** Given an open store, then every admin page shows `Đóng cửa hàng để cập nhật` and no banner. When I press it, then no confirmation is asked, the banner shows and the control reads `Mở lại cửa hàng`. Given a browser that isn't signed in, when it sends a close request straight to the server, then the store stays open (R4).
+- **R38:** Given a closed store, when a shopper opens `/`, a category, `/deals`, a search, a product, the cart, checkout or their order link, then each shows as usual with the banner `Cửa hàng đang cập nhật, tạm thời chưa nhận đơn.` When I open `/admin/orders`, then it shows no shopper banner.
+- **R39:** Given a closed store, when I save a product, sign out, sign in again and open `/admin`, then the store is still closed. When I press `Mở lại cửa hàng` and a shopper reloads `/`, then the banner is gone and adding to the cart works.
+- **R40:** Given a closed store and a cart holding 2 `Chai 500 ml`, when a shopper adds a pack from a tile, then nothing is saved, the maintenance page shows with `Cửa hàng đang cập nhật` and `Tải lại` and no search, cart or category links, and pressing `Tải lại` brings back the page they were on with the cart still holding 2 `Chai 500 ml`. Given a shopper on a filled-in checkout opened before I closed the store, when they press `Đặt hàng`, then no order is saved, stock is unchanged and the maintenance page shows. Given a browser that sends a cart change or an order straight to the server, then it's refused and the database is unchanged.
+- **R41:** Given a closed store, when I edit a pack's price, add a subcategory and move an order forward, then each works as it does with the store open. When I close and reopen the store, then products, stock, orders and carts are unchanged.
+- **R42:** Given two admin tabs showing an open store, when I close the store in the first and press `Đóng cửa hàng để cập nhật` in the second, then the store stays closed and the second tab shows the banner and `Mở lại cửa hàng`.
+- **R43:** Given a closed store, then the banner on a store page and the maintenance page, at 412 px and 1280 px, don't scroll sideways, `Tải lại` is reached with `Tab` and shows its focus ring, the accessibility checks report no violations, and the console has no errors or warnings.
+- **R44:** Given a closed store, when `/` and a product page are loaded straight from the server, then each answers with its usual status and content, with the banner and without the maintenance page.
 
 ## Open questions
 
@@ -156,9 +182,16 @@ Resolved 2026-12-14 with David:
 - **Orders list:** newest first, 50 per page, filter by status (open orders by default), search by number or phone.
 - **States:** the store's loading, error and keyboard patterns.
 
-Still open:
+Resolved 2026-12-23 with David:
 
-1. **Stock saved over a sale.** If a shopper orders a pack while Thy has its form open, saving her stock number would overwrite the sale. Should a pack save be refused when the stock changed after she opened the form, showing her the current count? Or is the last save winning acceptable for a one-person shop? Same question for two tabs editing the same product.
-2. **Wrong-password guessing.** With one shared password on a public site, should repeated wrong tries be slowed or blocked (for example, 5 wrong tries lock sign-in for 15 minutes)? R2 has no limit as written.
-3. **Signed-in length.** R2 assumes 30 days on a browser. Shorter?
-4. **Admin home.** R1 sends `/admin` to a page. Should that be the orders list (open orders), as Thy's most frequent task?
+- **Maintenance mode** is part of this feature. Thy closes the store by hand with a control on every admin page, and only that control reopens it.
+- **While closed,** shoppers can read everything (store pages, cart, checkout, order links) under a banner. Every cart change and order is refused with the maintenance page, which replaces the page they were on.
+- **Forms work** whether the store is open or closed. Closing it is Thy's choice.
+- **Stock saved over a sale:** Thy closes the store when she wants no sale to change stock while she edits. With the store open, the last save wins.
+- **Wrong-password guessing:** no limit for now (R2).
+- **Signed-in length:** 7 days (R2).
+- **Admin home:** `/admin` shows the orders list, filtered to open orders (R1).
+- **A store left closed:** no reminder for now.
+- **Search engines** keep seeing the store as usual while it's closed (R44).
+
+Still open: none.

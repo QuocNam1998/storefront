@@ -92,6 +92,24 @@ export function CartNotice() {
   )
 }
 
+/** The store's basket mark and name. */
+export function StoreLogo() {
+  return (
+    <span className="flex items-center gap-2.5 text-xl font-bold text-sea">
+      <span className="grid size-10 place-items-center rounded-xl bg-sea text-surface">
+        <ShoppingBasket aria-hidden="true" className="size-5" />
+      </span>
+      {STORE_NAME}
+    </span>
+  )
+}
+
+/** Tells shoppers the store is closed for maintenance, at the top of every store page, and is absent while it's open (R38). */
+export function StoreClosedBanner({ open }: { open: Promise<boolean> }) {
+  if (use(open)) return null
+  return <p className="bg-ink px-4 py-2.5 text-center font-medium text-surface">Cửa hàng đang cập nhật, tạm thời chưa nhận đơn.</p>
+}
+
 /** Below desktop width, the categories and deals as a row of tinted icon tiles. */
 export function CategoryIconRow({ catalog }: { catalog: Catalog }) {
   const pathname = usePathname()
@@ -124,11 +142,8 @@ export function SiteHeader() {
   return (
     <header className={cn('sticky top-0 z-40 border-b border-line bg-surface', onProductPage && 'max-md:hidden')}>
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="mr-auto flex items-center gap-2.5 rounded-md text-xl font-bold text-sea md:mr-0">
-          <span className="grid size-10 place-items-center rounded-xl bg-sea text-surface">
-            <ShoppingBasket aria-hidden="true" className="size-5" />
-          </span>
-          {STORE_NAME}
+        <Link href="/" className="mr-auto rounded-md md:mr-0">
+          <StoreLogo />
         </Link>
         {/* Pages built ahead of time don't know the address's search, so they start with an empty box. */}
         <Suspense fallback={<SearchForm current="" />}>

@@ -29,6 +29,9 @@ interface CartContextValue {
   replace: (lines: CartLine[]) => void
   /** True for a few seconds after the server couldn't save a change. */
   notice: boolean
+  /** The address the shopper was on when the closed store refused a change or an order, or null (implement-admin-feature R40). */
+  closedAt: string | null
+  storeClosed: (from: string) => void
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
@@ -45,6 +48,9 @@ function withChange(lines: CartLine[], { product, pack, qty }: Change): CartLine
   if (!lines.some((l) => l.packId === pack.id)) return [...lines, line]
   return lines.map((l) => (l.packId === pack.id ? line : l))
 }
+
+/** Where the shopper is now. Taken before a change is sent, so a move made meanwhile (Mua ngay) doesn't change it. */
+export const currentAddress = () => window.location.pathname + window.location.search
 
 /** The cart the previous version of the store saved in this browser, if there is one. Its orders are dropped. */
 function readOldCart(): unknown {
@@ -63,13 +69,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, show] = useOptimistic(saved, withChange)
   const [isOpen, setOpen] = useState(false)
   const [notice, setNotice] = useState(false)
+  const [closedAt, setClosedAt] = useState<string | null>(null)
 
   // The server-rendered page never depends on the shopper, so the cart loads once the page has started up.
   useEffect(() => {
     const oldCart = readOldCart()
-    void loadCart(oldCart).then((fresh) => {
-      // Removed only once the server holds it, so a failed load never loses the old cart.
-      if (oldCart !== undefined) localStorage.removeItem(OLD_CART_KEY)
+    void loadCart(oldCart).then(({ lines: fresh, open }) => {
+      // Removed only once the server holds it, so a failed load never loses the old cart. A closed store doesn't take it
+      // yet, so it stays in the browser until the store is open (implement-admin-feature R40).
+      if (oldCart !== undefined && open) localStorage.removeItem(OLD_CART_KEY)
       setSaved(fresh)
       setLoaded(true)
     })
@@ -81,15 +89,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer)
   }, [notice])
 
-  // Shows the change at once. If the server can't save it, the cart goes back to what the server last confirmed.
+  // Shows the change at once. If the server can't save it, or the store is closed, the cart goes back to what the server
+  // last confirmed.
   const change = useCallback(
     (product: CartProduct, pack: Pack, qty: number) => {
       const next = Math.min(lineLimit(pack.stock), Math.max(0, qty))
+      const from = currentAddress()
       startTransition(async () => {
         show({ product, pack, qty: next })
         try {
           const fresh = await changeCart(pack.id, next)
-          startTransition(() => setSaved(fresh))
+          startTransition(() => (fresh === 'closed' ? setClosedAt(from) : setSaved(fresh)))
         } catch {
           setNotice(true)
         }
@@ -117,8 +127,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       remove: (packId) => setQty(packId, 0),
       replace: (fresh) => startTransition(() => setSaved(fresh)),
       notice,
+      closedAt,
+      storeClosed: setClosedAt,
     }
-  }, [loaded, lines, isOpen, change, notice])
+  }, [loaded, lines, isOpen, change, notice, closedAt])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

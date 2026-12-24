@@ -3,20 +3,20 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react'
+import { ErrorText, Field } from '@/components/FormField'
 import { OrderTotals } from '@/components/OrderTotals'
 import { CartPageSkeleton } from '@/components/Skeletons'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { placeOrder } from '@/lib/actions'
 import { EMPTY, OTHER, problemText, PROVINCES, validate, type Errors, type Form } from '@/lib/checkout'
 import { DELIVERY_PROMISE, deliveryFee, formatPrice } from '@/lib/store'
-import { useCart } from '@/store/cart'
+import { currentAddress, useCart } from '@/store/cart'
 
 export function Checkout() {
-  const { loaded, lines, subtotal, replace } = useCart()
+  const { loaded, lines, subtotal, replace, storeClosed } = useCart()
   const router = useRouter()
   const [form, setForm] = useState<Form>(EMPTY)
   const [errors, setErrors] = useState<Errors>({})
@@ -73,10 +73,15 @@ export function Checkout() {
     setProblems([])
     setFailed(false)
     const shown = lines.map((l) => ({ packId: l.packId, price: l.pack.price }))
+    const from = currentAddress()
     startPlacing(async () => {
       try {
         const result = await placeOrder(form, shown)
         startPlacing(() => {
+          if (result === 'closed') {
+            storeClosed(from)
+            return
+          }
           if ('code' in result) {
             router.replace(`/order/${result.code}`)
             replace([])
@@ -201,44 +206,6 @@ export function Checkout() {
           <OrderTotals subtotal={subtotal} delivery={delivery} />
         </aside>
       </div>
-    </div>
-  )
-}
-
-function ErrorText({ id, children }: { id: string; children: string }) {
-  return (
-    <p id={id} className="mt-1.5 text-sm font-medium text-sea-deep">
-      {children}
-    </p>
-  )
-}
-
-interface FieldProps {
-  id: string
-  label: string
-  value: string
-  onChange: (v: string) => void
-  error?: string
-  type?: string
-  autoComplete?: string
-}
-
-function Field({ id, label, value, onChange, error, type = 'text', autoComplete }: FieldProps) {
-  return (
-    <div>
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        name={id}
-        type={type}
-        autoComplete={autoComplete}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className="mt-1.5 h-11 bg-surface text-base"
-      />
-      {error && <ErrorText id={`${id}-error`}>{error}</ErrorText>}
     </div>
   )
 }

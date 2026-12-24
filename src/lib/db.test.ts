@@ -1,6 +1,7 @@
 // @vitest-environment node
+import postgres from 'postgres'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { getCatalog, sql } from '@/lib/db'
+import { getCatalog, isStoreOpen, setStoreOpen, sql } from '@/lib/db'
 import { formatPrice, stockLevel } from '@/lib/store'
 
 // Outside a request there's nothing to mark as rendered per request.
@@ -19,6 +20,7 @@ describe('the store tables', () => {
       'product_variants',
       'products',
       'schema_migrations',
+      'store_state',
     ])
   })
 
@@ -102,7 +104,7 @@ describe('getCatalog', () => {
   // These tests change the starting catalog, so each one puts it back.
   afterEach(async () => {
     await sql`update product_variants set is_active = true, sold_by = 'each', barcode = null, attributes = '{}'`
-    await sql`update products set brand = null, attributes = '{}', origin = ''`
+    await sql`update products set brand = null, attributes = '{}', origin = '', hidden = false`
   })
 
   it('holds exactly the 24 products of the spec appendix, with their packs, prices, old prices and stock (R3)', async () => {
@@ -160,6 +162,13 @@ describe('getCatalog', () => {
     expect(products.some((p) => p.slug === 'banh-quy-bo')).toBe(false)
   })
 
+  it('leaves out a hidden product and all its packs (implement-admin-feature R18)', async () => {
+    await sql`update products set hidden = true where slug = 'dau-goi'`
+    const { products } = await getCatalog()
+    expect(products).toHaveLength(23)
+    expect(products.some((p) => p.slug === 'dau-goi')).toBe(false)
+  })
+
   it('treats a pack sold by weight as not for sale (R26)', async () => {
     await sql`update product_variants set sold_by = 'weight' where sku = 'nuoc-suoi-tinh-khiet-loc-6-chai'`
     const { products } = await getCatalog()
@@ -182,5 +191,25 @@ describe('getCatalog', () => {
     expect(water).not.toHaveProperty('storage')
     expect(juice?.storage).toBe('Bảo quản lạnh')
     expect(juice).not.toHaveProperty('origin')
+  })
+})
+
+describe('the store’s open state (implement-admin-feature R39)', () => {
+  afterEach(() => setStoreOpen(true))
+
+  it('starts open, and stays as it was last set, for every connection to the database', async () => {
+    expect(await isStoreOpen()).toBe(true)
+    expect(await setStoreOpen(false)).toBe(false)
+    const another = postgres(process.env.DATABASE_URL, { onnotice: false, max: 1 })
+    const [row] = await another<{ open: boolean }[]>`select open from store_state`
+    await another.end()
+    expect(row.open).toBe(false)
+    expect(await isStoreOpen()).toBe(false)
+    expect(await setStoreOpen(true)).toBe(true)
+  })
+
+  it('holds exactly one row', async () => {
+    await expect(sql`insert into store_state (id, open) values (true, false)`).rejects.toMatchObject({ code: '23505' })
+    await expect(sql`insert into store_state (id, open) values (false, false)`).rejects.toMatchObject({ code: '23514' })
   })
 })

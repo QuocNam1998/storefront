@@ -160,3 +160,40 @@ export function OrderSkeleton() {
     </Loading>
   )
 }
+
+/** An admin list (orders, products): its heading, filters and search, then rows of two lines each. */
+export function AdminListSkeleton() {
+  return (
+    <Loading className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
+      <Block className="h-9 w-40" />
+      <Block className="mt-6 h-9 w-full max-w-xl" />
+      <Block className="mt-4 h-11 w-full max-w-xl rounded-xl" />
+      <ul className="mt-6 divide-y divide-line rounded-2xl border border-line bg-surface px-4">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <li key={i} className="space-y-2 py-4">
+            <Block className="h-5 w-1/2" />
+            <Block className="h-4 w-3/4" />
+          </li>
+        ))}
+      </ul>
+    </Loading>
+  )
+}
+
+/** An admin form (product, pack, category): the link back, the heading, then labelled fields in a card. */
+export function AdminFormSkeleton() {
+  return (
+    <Loading className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+      <Block className="h-5 w-24" />
+      <Block className="mt-4 h-9 w-64 max-w-full" />
+      <div className="mt-6 max-w-2xl space-y-5 rounded-2xl border border-line bg-surface p-5">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i}>
+            <Block className="h-4 w-28" />
+            <Block className="mt-2 h-11 w-full" />
+          </div>
+        ))}
+      </div>
+    </Loading>
+  )
+}
