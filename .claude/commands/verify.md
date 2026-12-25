@@ -14,4 +14,11 @@ Verify feature **$ARGUMENTS** against its spec.
 4. List any plan steps that are still unchecked, and any code change that no requirement covers.
    Add a **KISS / DRY review** of the feature's changes: repeated logic, abstractions or options with only one user, and exports nothing imports. Write "none found" if there are none.
 5. If everything passes, set the status in `docs/features/INDEX.md` to `verified` and leave the folder where it is. Archiving waits for the PR's CI to pass (see CLAUDE.md).
-   Otherwise, list what's left to do and leave the status unchanged.
+   Otherwise, list what's left to do and leave the status unchanged, and stop here.
+6. Once verified, open the PR:
+   - commit the feature's changes on its branch (`feature/<feature>` or `fix/<issue-desc>`), with a lowercase conventional subject (`feat:` / `fix:`), staging the feature's files by path
+   - push the branch and open a PR into `develop` (or push to the PR already open for it): the conventional subject as its title, and a short body saying what changed for shoppers and pointing to `docs/features/$ARGUMENTS/`
+7. Watch the PR's CI until every check finishes, then tell David the result with the PR link:
+   - **passed:** say so. The archive commit comes next (see CLAUDE.md)
+   - **failed:** name the failing check and quote the failing test or error from its log. The fix goes into this same PR, through `/bug` as usual
+   Never merge the PR: David merges it.
