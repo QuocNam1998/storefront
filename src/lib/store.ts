@@ -33,6 +33,12 @@ export const STOCK_TEXT: Record<StockLevel, string | null> = { in: null, low: 'S
 /** Said when a cart line already holds everything the pack has left (R6). */
 export const STOCK_LIMIT_TEXT = 'Đã đạt số lượng còn trong kho'
 
+/**
+ * The hosts, besides the store itself, whose images the store shows (R21). Any other address shows the placeholder
+ * and is never requested. The admin feature adds its image storage here.
+ */
+export const TRUSTED_IMAGE_HOSTS: string[] = []
+
 /** The most a cart line can hold of a pack: what is left of it, and never more than 99 (R6). */
 export function lineLimit(stock: number): number {
   return Math.min(stock, MAX_QTY)
@@ -60,4 +66,49 @@ export function formatUnitPrice(pack: Pack): string {
 export function discountPercent(pack: Pick<Pack, 'price' | 'wasPrice'>): number {
   if (!pack.wasPrice) return 0
   return Math.round(((pack.wasPrice - pack.price) / pack.wasPrice) * 100)
+}
+
+export type OrderStatus = 'new' | 'confirmed' | 'shipping' | 'delivered' | 'cancelled'
+
+export const ORDER_STATUS: Record<OrderStatus, string> = {
+  new: 'Mới',
+  confirmed: 'Đã xác nhận',
+  shipping: 'Đang giao',
+  delivered: 'Đã giao',
+  cancelled: 'Đã hủy',
+}
+
+/** The delivery promise holds only until the order is on its way (R31). */
+export function keepsDeliveryPromise(status: OrderStatus): boolean {
+  return status === 'new' || status === 'confirmed'
+}
+
+export type Payment = 'cod'
+
+export const PAYMENT_TEXT: Record<Payment, string> = { cod: 'Thanh toán khi nhận hàng (COD)' }
+
+/** Orders still on their way to the shopper: the orders page's starting filter (R26). */
+export const OPEN_STATUSES: OrderStatus[] = ['new', 'confirmed', 'shipping']
+
+const FORWARD: Partial<Record<OrderStatus, OrderStatus>> = { new: 'confirmed', confirmed: 'shipping', shipping: 'delivered' }
+
+/** The one step forward from this status, or null once it's delivered or cancelled (R28). */
+export function nextStatus(status: OrderStatus): OrderStatus | null {
+  return FORWARD[status] ?? null
+}
+
+const orderTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** When an order was placed, in Vietnam time, for example 14/12/2026 09:05. Put together piece by piece, so the server and the browser always write it the same way (R26). */
+export function formatOrderTime(iso: string): string {
+  const part = Object.fromEntries(orderTime.formatToParts(new Date(iso)).map((p) => [p.type, p.value]))
+  return `${part.day}/${part.month}/${part.year} ${part.hour}:${part.minute}`
 }

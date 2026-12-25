@@ -1,14 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { createElement, useState } from 'react'
 import { categoryLook, subcategoryIcon, type Product } from '@/data/catalog'
+import { TRUSTED_IMAGE_HOSTS } from '@/lib/store'
 import { cn } from '@/lib/utils'
-
-/**
- * The hosts, besides the store itself, whose images the store shows (R21). Any other address shows the placeholder
- * and is never requested. The admin feature adds its image storage here.
- */
-export const TRUSTED_IMAGE_HOSTS: string[] = []
 
 /** What a picture needs of its product, so a cart line can show one without the whole product. */
 type Pictured = Pick<Product, 'name' | 'image' | 'categorySlug' | 'subcategorySlug'>
@@ -25,11 +20,10 @@ function isTrusted(address: string): boolean {
 
 function Placeholder({ product }: { product: Pictured }) {
   const { tint, iconColor } = categoryLook(product.categorySlug)
-  const Icon = subcategoryIcon(product.subcategorySlug)
   // The name is always written next to the image, so the placeholder adds nothing for screen readers.
   return (
     <div aria-hidden="true" className={cn('grid aspect-square w-full place-items-center rounded-xl', tint)}>
-      <Icon className={cn('size-1/3', iconColor)} strokeWidth={1.5} />
+      {createElement(subcategoryIcon(product.subcategorySlug), { className: cn('size-1/3', iconColor), strokeWidth: 1.5 })}
     </div>
   )
 }

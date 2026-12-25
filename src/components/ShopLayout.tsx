@@ -8,12 +8,12 @@ import { CartLineRow } from '@/components/CartLineRow'
 import { FreeDeliveryProgress } from '@/components/FreeDeliveryProgress'
 import { OrderTotals } from '@/components/OrderTotals'
 import { CartBarSkeleton, CartLinesSkeleton } from '@/components/Skeletons'
-import { CartCount, navLinks } from '@/components/SiteChrome'
+import { CartCount } from '@/components/SiteChrome'
 import { Button } from '@/components/ui/button'
-import type { Catalog } from '@/data/catalog'
+import { navLinks, type Catalog } from '@/data/catalog'
 import { deliveryFee, formatPrice } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { useCart } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
 
 function SidebarLinks({ catalog }: { catalog: Promise<Catalog | null> }) {
   const pathname = usePathname()

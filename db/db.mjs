@@ -6,6 +6,9 @@ const migrations = path.join(import.meta.dirname, 'migrations')
 
 export const TEST_DATABASE_URL = 'postgres://postgres:postgres@localhost:5433/storefront_test'
 
+/** The admin password both test runners give the store (implement-admin-feature R2). */
+export const TEST_ADMIN_PASSWORD = 'mat-khau-thu-nghiem-cua-thy'
+
 /** Applies, in file name order, every migration in `db/migrations/` the database hasn't recorded yet, each in its own transaction. */
 export async function migrate(url) {
   const sql = postgres(url, { onnotice: false, max: 1 })

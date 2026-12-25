@@ -1,8 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CartProvider, useCart } from '@/store/cart'
-import { changeCart, loadCart, resetCartServer } from '@/test/cart-server'
+import { CartProvider } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
+import { changeCart, closeStore, loadCart, resetCartServer } from '@/test/cart-server'
 import { testProduct } from '@/test/catalog'
 
 vi.mock('@/lib/actions', () => import('@/test/cart-server'))
@@ -113,10 +114,44 @@ describe('cart', () => {
     expect(loadCart).toHaveBeenLastCalledWith(undefined)
   })
 
+  it('keeps a cart saved by the previous version in the browser while the store is closed (implement-admin-feature R40)', async () => {
+    const old = [{ key: 'p09|chai-500ml', productId: 'p09', packId: 'chai-500ml', qty: 3 }]
+    localStorage.setItem('thy-store.cart', JSON.stringify(old))
+    closeStore()
+    await renderCart()
+    expect(loadCart).toHaveBeenCalledWith(old)
+    expect(localStorage.getItem('thy-store.cart')).toBe(JSON.stringify(old))
+  })
+
   it('never reads a cart saved by the old coffee store', async () => {
     localStorage.setItem('second-crack.cart', JSON.stringify([{ key: 'c-guji|250g|', productId: 'c-guji', sizeId: '250g', qty: 1 }]))
     await renderCart()
     expect(loadCart).toHaveBeenCalledWith(undefined)
+  })
+})
+
+describe('a closed store (implement-admin-feature R40)', () => {
+  it('keeps the cart the server last confirmed, and notes the address from before the change was sent', async () => {
+    resetCartServer({ [bottle.id]: 2 })
+    window.history.pushState(null, '', '/p/nuoc-suoi-tinh-khiet?from=tile')
+    const { result } = await renderCart()
+    expect(result.current.closedAt).toBeNull()
+    closeStore()
+    let answer: (value: 'closed') => void = () => {}
+    changeCart.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    act(() => result.current.add(water, sixPack, 1))
+    // Mua ngay moves on to checkout while the change is still being sent.
+    window.history.pushState(null, '', '/checkout')
+    await act(async () => answer('closed'))
+    expect(result.current.closedAt).toBe('/p/nuoc-suoi-tinh-khiet?from=tile')
+    expect(result.current.lines.map((l) => [l.pack.label, l.qty])).toEqual([['Chai 500 ml', 2]])
+    expect(result.current.notice).toBe(false)
+  })
+
+  it('notes the address checkout gives when the store refuses an order', async () => {
+    const { result } = await renderCart()
+    act(() => result.current.storeClosed('/checkout'))
+    expect(result.current.closedAt).toBe('/checkout')
   })
 })
 

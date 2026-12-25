@@ -1,31 +1,18 @@
 'use client'
 
-import { BadgePercent, Search, ShoppingBasket, ShoppingCart } from 'lucide-react'
+import { Search, ShoppingBasket, ShoppingCart } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, use, useState, type FormEvent } from 'react'
 import { CountSkeleton } from '@/components/Skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { categoryLook, dealProducts, productsInCategory, subcategoryIcon, type Catalog } from '@/data/catalog'
+import { navLinks, type Catalog } from '@/data/catalog'
 import { DELIVERY_PROMISE, FREE_DELIVERY_RULE } from '@/lib/store'
-import { useCart } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
 import { cn } from '@/lib/utils'
 
 const STORE_NAME = 'Cửa hàng của Thy'
-
-export function navLinks(catalog: Catalog) {
-  return [
-    ...catalog.categories.map((c) => ({
-      to: `/c/${c.slug}`,
-      label: c.name,
-      icon: subcategoryIcon(c.subcategories[0]?.slug),
-      ...categoryLook(c.slug),
-      count: productsInCategory(catalog, c.slug).length,
-    })),
-    { to: '/deals', label: 'Ưu đãi', icon: BadgePercent, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: dealProducts(catalog).length },
-  ]
-}
 
 function SearchForm({ current }: { current: string }) {
   const router = useRouter()
@@ -92,6 +79,24 @@ export function CartNotice() {
   )
 }
 
+/** The store's basket mark and name. */
+export function StoreLogo() {
+  return (
+    <span className="flex items-center gap-2.5 text-xl font-bold text-sea">
+      <span className="grid size-10 place-items-center rounded-xl bg-sea text-surface">
+        <ShoppingBasket aria-hidden="true" className="size-5" />
+      </span>
+      {STORE_NAME}
+    </span>
+  )
+}
+
+/** Tells shoppers the store is closed for maintenance, at the top of every store page, and is absent while it's open (R38). */
+export function StoreClosedBanner({ open }: { open: Promise<boolean> }) {
+  if (use(open)) return null
+  return <p className="bg-ink px-4 py-2.5 text-center font-medium text-surface">Cửa hàng đang cập nhật, tạm thời chưa nhận đơn.</p>
+}
+
 /** Below desktop width, the categories and deals as a row of tinted icon tiles. */
 export function CategoryIconRow({ catalog }: { catalog: Catalog }) {
   const pathname = usePathname()
@@ -124,11 +129,8 @@ export function SiteHeader() {
   return (
     <header className={cn('sticky top-0 z-40 border-b border-line bg-surface', onProductPage && 'max-md:hidden')}>
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="mr-auto flex items-center gap-2.5 rounded-md text-xl font-bold text-sea md:mr-0">
-          <span className="grid size-10 place-items-center rounded-xl bg-sea text-surface">
-            <ShoppingBasket aria-hidden="true" className="size-5" />
-          </span>
-          {STORE_NAME}
+        <Link href="/" className="mr-auto rounded-md md:mr-0">
+          <StoreLogo />
         </Link>
         {/* Pages built ahead of time don't know the address's search, so they start with an empty box. */}
         <Suspense fallback={<SearchForm current="" />}>

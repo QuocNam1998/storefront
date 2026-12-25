@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-23
+
+### Added
+
+- Admin pages at `/admin`, behind one password set in `ADMIN_PASSWORD` on the host. A sign-in lasts 7 days, `Đăng xuất` ends it, and with no password set no one can sign in. The server checks the sign-in on every admin page and every change, not only through the pages. Search engines are told not to index them, and no store page links to them.
+- Orders: the open orders on `/admin`, and every order on `/admin/orders`, filtered by status and searched by order number or phone, 50 to a page. An order's page shows its lines, totals, shopper and address, and moves it one step forward (`Mới` → `Đã xác nhận` → `Đang giao` → `Đã giao`) or cancels it while it's still open, which puts its packs back in stock.
+- Products: the list (hidden ones included), adding and editing a product, hiding or showing it, and its place in the store.
+- Packs: adding and editing a product's packs (name, size and unit, price, deal price, stock, SKU, barcode, for sale or not), and their order on the product page.
+- Categories: the store categories and their subcategories with product counts, adding and editing them, their order, and deleting one with no subcategories and no products, after asking.
+- Closing the store while it's updated. Every store page then says `Cửa hàng đang cập nhật, tạm thời chưa nhận đơn.` and still shows the catalog. A cart change or an order is refused, and shows a maintenance page whose `Tải lại` comes back to the same address. The admin pages keep working, and reopening ends it.
+- The order confirmation shows the order's status.
+
+### Changed
+
+- The 2-hour delivery promise on the order confirmation shows only while the order is `Mới` or `Đã xác nhận`.
+- A hidden product, or a pack no longer for sale, leaves the store and carts on the next load, but stays in past orders.
+- Every order placed before this version is `Mới`.
+
 ## [0.3.0] - 2026-11-30
 
 ### Changed

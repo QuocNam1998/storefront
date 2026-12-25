@@ -7,7 +7,7 @@ Spec: [spec.md](spec.md).
 **Root cause.** In `down` mode, `e2e/db-proxy.mjs` still listens on the database port: it accepts each new connection and destroys it straight away. What the store's database client sees depends on which arrives first, the proxy's close or the client's sign-in message:
 
 - **The sign-in message arrived first.** The proxy closes with unread data waiting, so the operating system answers with a reset (`ECONNRESET`). postgres.js 4.1.1 treats that as a real failure and fails the page's reads at once. The page answers 500, and the test passes.
-- **The close arrived first.** The client sees a clean close during sign-in (`CONNECTION_CLOSED`). postgres.js treats that as temporary: it keeps the reads waiting and tries again every 100 ms (the store's `backoff: 0.1`) until its 30 s connect timeout (`node_modules/postgres/src/pool.js:566`). The page passes 300 ms, `WhenReady` sends the skeleton with a 200 ([decision 0010](../../decisions/0010-wait-300-ms-then-stream-page-data.md)), and the test fails on the status.
+- **The close arrived first.** The client sees a clean close during sign-in (`CONNECTION_CLOSED`). postgres.js treats that as temporary: it keeps the reads waiting and tries again every 100 ms (the store's `backoff: 0.1`) until its 30 s connect timeout (`node_modules/postgres/src/pool.js:566`). The page passes 300 ms, `WhenReady` sends the skeleton with a 200 ([decision 0010](../../../decisions/0010-wait-300-ms-then-stream-page-data.md)), and the test fails on the status.
 
 Which one happens is a race, so on a busy CI runner it goes either way (2 of 3 R15 tests failed in run 46613465579). Checked 2026-12-01 in `node:22` Linux containers, with the proxy and a script that makes the page's three catalog reads through postgres.js with the store's settings. Each round warms the pool, turns the proxy down and times the reads:
 
@@ -42,7 +42,7 @@ No CHANGELOG entry. The tests came in and get fixed within the unreleased 0.3.0 
 - [x] **2. Fix.** Change `e2e/db-proxy.mjs` as in Approach. The step 1 test passes. Run `pnpm lint`. *(R1, R3, R4)*
 - [x] **3. Repeats.** Run the R15 group 20 times on the built store (`pnpm exec playwright test e2e/loading.spec.ts -g "R15: a database that refuses" --project=database --no-deps --repeat-each=20`). Every run passes. Rerun the Linux container timing from Approach against the changed proxy: the reads fail within a few ms in every round. *(R2)*
 - [x] **4. Check.** Run `pnpm check`. Confirm `git diff` touches nothing under `src/`. *(R4, R5)*
-- [ ] **5. CI.** Commit on `feature/integrate-real-service`, naming PR #11's failing check and issue #12, push, and confirm CI's browser tests pass on PR #11. *(R2)*
+- [x] **5. CI.** Commit on `feature/integrate-real-service`, naming PR #11's failing check and issue #12, push, and confirm CI's browser tests pass on PR #11. *(R2)*
 
 ## Tests
 

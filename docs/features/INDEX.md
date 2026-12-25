@@ -8,9 +8,11 @@ Status: `spec` → `planned` → `in-progress` → `verified` → `done` (once i
 | coding-guardrails | done | david | [features/_archive/coding-guardrails/](_archive/coding-guardrails/) |
 | grocery-store | done | david | [features/_archive/grocery-store/](_archive/grocery-store/) |
 | ui-redesign | done | david | [features/_archive/ui-redesign/](_archive/ui-redesign/) |
-| product-details | spec | david | [features/product-details/](product-details/) |
+| product-details | done | david | [features/_archive/product-details/](_archive/product-details/) |
 | 5-old-theme-color | done | david | [features/_archive/5-old-theme-color/](_archive/5-old-theme-color/) |
 | nextjs-migration | done | david | [features/_archive/nextjs-migration/](_archive/nextjs-migration/) |
 | 9-search-text-lost-on-load | done | david | [features/_archive/9-search-text-lost-on-load/](_archive/9-search-text-lost-on-load/) |
-| integrate-real-service | in-progress | david | [features/integrate-real-service/](integrate-real-service/) |
-| 12-db-down-test-flaky | in-progress | david | [features/12-db-down-test-flaky/](12-db-down-test-flaky/) |
+| integrate-real-service | done | david | [features/_archive/integrate-real-service/](_archive/integrate-real-service/) |
+| 12-db-down-test-flaky | done | david | [features/_archive/12-db-down-test-flaky/](_archive/12-db-down-test-flaky/) |
+| 15-stepper-hover-covers-border | verified | david | [features/15-stepper-hover-covers-border/](15-stepper-hover-covers-border/) |
+| implement-admin-feature | done | david | [features/_archive/implement-admin-feature/](_archive/implement-admin-feature/) |
