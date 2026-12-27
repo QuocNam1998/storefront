@@ -11,6 +11,8 @@ type Pictured = Pick<Product, 'name' | 'image' | 'categorySlug' | 'subcategorySl
 function isTrusted(address: string): boolean {
   // A path on this site, but not "//host/…", which is another host.
   if (address.startsWith('/') && !address.startsWith('//')) return true
+  // A photo just chosen on this page, before it's saved.
+  if (address.startsWith('blob:')) return true
   try {
     return TRUSTED_IMAGE_HOSTS.includes(new URL(address).host)
   } catch {

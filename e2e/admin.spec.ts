@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { TEST_ADMIN_PASSWORD } from '../db/db.mjs'
 import { expectAccessibleAtBothWidths } from './accessible'
-import { ADMIN_PAGES, ADMIN_SIZES, signIn } from './admin'
+import { ADMIN_PAGES, ADMIN_SIZES, choosePhoto, photoSection, sharp, signIn } from './admin'
 import { ORDER, PAGES } from './seed'
 
 // Nothing here changes the database: signing in and out only changes this browser's cookies.
@@ -254,6 +254,23 @@ test.describe('R6, R8, R22, R33: the products', () => {
     for (const store of ['Đồ ăn vặt', 'Nước uống', 'Nhu yếu phẩm']) await expect(page.getByRole('option', { name: store, exact: true })).toHaveCount(0)
     await expect(options.first()).toHaveText('Snack & khoai tây chiên')
   })
+})
+
+test('admin-image-feature R1, R2, R3, R14: with no photo, then with one chosen but not saved, the photo section has every control at both widths and passes axe', async ({ page }) => {
+  await signIn(page, '/admin/products/9')
+  const section = photoSection(page)
+  await expect(section.locator('[aria-hidden="true"].bg-tint-drinks')).toBeVisible()
+  await expect(section.getByRole('button')).toHaveText(['Chọn ảnh'])
+  await expectAccessibleAtBothWidths(page, ADMIN_SIZES)
+
+  await choosePhoto(page, await sharp({ create: { width: 300, height: 200, channels: 3, background: '#2e7d32' } }).jpeg().toBuffer())
+  await expect(section.getByRole('status')).toHaveText('Ảnh mới, chưa lưu.')
+  for (const size of ADMIN_SIZES) {
+    await page.setViewportSize(size)
+    await expect(section.getByRole('img', { name: 'Nước suối tinh khiết' })).toBeVisible()
+    for (const name of ['Đổi ảnh', 'Xóa ảnh']) await expect(section.getByRole('button', { name })).toBeInViewport()
+  }
+  await expectAccessibleAtBothWidths(page, ADMIN_SIZES)
 })
 
 test.describe('R10, R11: packs', () => {

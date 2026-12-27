@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { put } from '@vercel/blob'
+import sharp from 'sharp'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PackForm, ProductForm } from '@/lib/admin-forms'
 import { getCatalog, sql } from '@/lib/db'
 import {
@@ -16,6 +18,8 @@ import {
 } from '@/lib/products'
 
 vi.mock('next/server', () => ({ connection: async () => {} }))
+// Stands in for the photo store, so no test uploads anything.
+vi.mock('@vercel/blob', () => ({ put: vi.fn(async (name: string) => ({ url: `https://photos.example.com/${name}` })) }))
 
 type Row = Record<string, string | number | boolean | null>
 let starting: Row[] = []
@@ -73,6 +77,7 @@ describe('getProductForAdmin', () => {
     expect(await getProductForAdmin(NUOC_SUOI)).toEqual({
       id: NUOC_SUOI,
       hidden: false,
+      image: null,
       form: {
         name: 'Nước suối tinh khiết',
         slug: 'nuoc-suoi-tinh-khiet',
@@ -93,7 +98,7 @@ describe('saveProduct (implement-admin-feature R7, R8, R9, R13, R22)', () => {
     expect(await newProductPlace()).toBe(25)
     const result = await saveProduct(null, FORM)
     if (!('id' in result)) throw new Error(JSON.stringify(result))
-    expect(await getProductForAdmin(result.id)).toEqual({ id: result.id, hidden: false, form: FORM })
+    expect(await getProductForAdmin(result.id)).toEqual({ id: result.id, hidden: false, image: null, form: FORM })
     expect(await positions()).toEqual(Array.from({ length: 25 }, (_, i) => i + 1))
     await sql`insert into product_variants (product_id, sku, pack_size, pack_unit, label, price, stock, position)
       values (${result.id}, 'TOL-450', 450, 'ml', 'Chai 450 ml', 12000, 10, 1)`
@@ -122,6 +127,81 @@ describe('saveProduct (implement-admin-feature R7, R8, R9, R13, R22)', () => {
     expect(await saveProduct(NUOC_SUOI, { ...FORM, slug: 'dau-goi' })).toEqual({ errors: { slug: 'Đường dẫn này đã có sản phẩm khác dùng.' } })
     expect(await saveProduct(null, { ...FORM, slug: 'dau-goi' })).toEqual({ errors: { slug: 'Đường dẫn này đã có sản phẩm khác dùng.' } })
     expect(await saveProduct(NUOC_SUOI, { ...FORM, subcategory: 'nuoc-uong' })).toEqual({ errors: { subcategory: 'Vui lòng chọn danh mục con.' } })
+    expect(await sql`select * from products order by id`).toEqual(before)
+  })
+})
+
+describe('saveProduct with a photo (admin-image-feature R6, R7, R8, R9, R11, R12, R13)', () => {
+  const SAVED = 'https://photos.example.com/products/cu.webp'
+  const NUOC_SUOI_FORM: ProductForm = { ...FORM, name: 'Nước suối', slug: 'nuoc-suoi-tinh-khiet', subcategory: 'nuoc-suoi', place: '9' }
+  const image = async (id = NUOC_SUOI) => (await getProductForAdmin(id))?.image
+  const blob = (file: Buffer) => new Blob([new Uint8Array(file)])
+  const plain = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: '#2e7d32' } })
+  /** The file last sent to the photo store. */
+  const uploaded = () => vi.mocked(put).mock.lastCall?.[1] as Buffer
+
+  beforeEach(async () => {
+    vi.mocked(put).mockClear()
+    await sql`update products set image_url = ${SAVED} where id = ${NUOC_SUOI}`
+  })
+
+  it('keeps the photo unless told otherwise, and removes it when asked, uploading nothing', async () => {
+    await saveProduct(NUOC_SUOI, NUOC_SUOI_FORM)
+    expect(await image()).toBe(SAVED)
+    await setProductHidden(NUOC_SUOI, true)
+    await setProductHidden(NUOC_SUOI, false)
+    expect(await image()).toBe(SAVED)
+    await saveProduct(NUOC_SUOI, NUOC_SUOI_FORM, 'remove')
+    expect(await image()).toBeNull()
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('stores a new photo under a name made from its content, for a new product and an existing one', async () => {
+    const photo = blob(await plain(400, 400).jpeg().toBuffer())
+    expect(await saveProduct(NUOC_SUOI, NUOC_SUOI_FORM, photo)).toEqual({ id: NUOC_SUOI })
+    const first = await image()
+    expect(first).toMatch(/^https:\/\/photos\.example\.com\/products\/[0-9a-f]{64}\.webp$/)
+    const added = await saveProduct(null, FORM, photo)
+    if (!('id' in added)) throw new Error(JSON.stringify(added))
+    expect(await image(added.id)).toBe(first)
+    await saveProduct(NUOC_SUOI, NUOC_SUOI_FORM, blob(await plain(300, 300).png().toBuffer()))
+    expect(await image()).not.toBe(first)
+  })
+
+  it('sends shoppers a detailed photo at 1000 px and 300 KB or less, with no location', async () => {
+    const noise = sharp({ create: { width: 1000, height: 1000, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 30 } } })
+    const photo = await noise.jpeg({ quality: 85 }).withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '10/1 46/1 0/1' } }).toBuffer()
+    expect((await sharp(photo).metadata()).exif).toBeDefined()
+    await saveProduct(NUOC_SUOI, NUOC_SUOI_FORM, blob(photo))
+    expect(uploaded().length).toBeLessThanOrEqual(300_000)
+    const stored = await sharp(uploaded()).metadata()
+    expect(stored).toMatchObject({ format: 'webp', width: 1000, height: 1000 })
+    expect([stored.exif, stored.xmp, stored.iptc]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('turns a photo stored sideways upright', async () => {
+    await saveProduct(NUOC_SUOI, NUOC_SUOI_FORM, blob(await plain(200, 100).jpeg().withMetadata({ orientation: 6 }).toBuffer()))
+    expect(await sharp(uploaded()).metadata()).toMatchObject({ width: 100, height: 200 })
+  })
+
+  it('refuses a PDF, an SVG and a cut-off JPEG before uploading, changing nothing', async () => {
+    const before = await sql`select * from products order by id`
+    const jpeg = await plain(400, 400).jpeg().toBuffer()
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>')
+    for (const file of [Buffer.from('%PDF-1.7\n%%EOF'), svg, jpeg.subarray(0, jpeg.length / 2)]) {
+      await expect(saveProduct(NUOC_SUOI, NUOC_SUOI_FORM, blob(file))).rejects.toThrow()
+    }
+    expect(put).not.toHaveBeenCalled()
+    expect(await sql`select * from products order by id`).toEqual(before)
+  })
+
+  it('changes nothing when the upload fails, and uploads nothing for a form with a problem', async () => {
+    const before = await sql`select * from products order by id`
+    const photo = blob(await plain(400, 400).jpeg().toBuffer())
+    expect(await saveProduct(NUOC_SUOI, { ...NUOC_SUOI_FORM, name: '' }, photo)).toHaveProperty('errors.name')
+    expect(put).not.toHaveBeenCalled()
+    vi.mocked(put).mockRejectedValueOnce(new Error('The photo store is down'))
+    await expect(saveProduct(NUOC_SUOI, NUOC_SUOI_FORM, photo)).rejects.toThrow('The photo store is down')
     expect(await sql`select * from products order by id`).toEqual(before)
   })
 })

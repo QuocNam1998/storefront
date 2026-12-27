@@ -1,6 +1,11 @@
+import { createRequire } from 'node:module'
 import { expect, type Page } from '@playwright/test'
 import { TEST_ADMIN_PASSWORD } from '../db/db.mjs'
+import { PHOTO_PORT } from './photo-store.mjs'
 import { ORDER } from './seed'
+
+/** Makes the tests' photos. Loaded this way because Playwright crashes on Node 22 when a test file imports it as usual. */
+export const sharp: typeof import('sharp').default = createRequire(import.meta.url)('sharp')
 
 /** Thy's phone at the counter and her computer (R34). */
 export const ADMIN_SIZES = [
@@ -34,4 +39,20 @@ export async function signIn(page: Page, next = '/admin') {
   await page.getByLabel('Mật khẩu', { exact: true }).fill(TEST_ADMIN_PASSWORD)
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await expect(page).toHaveURL(next)
+}
+
+/** Lets every page of this browser load the photos the store has saved, which the stand-in photo store holds. */
+export async function servePhotos(page: Page) {
+  await page.context().route('**/photos/products/*', async (route) => {
+    const { pathname } = new URL(route.request().url())
+    await route.fulfill({ response: await route.fetch({ url: `http://localhost:${PHOTO_PORT}${pathname}` }) })
+  })
+}
+
+/** The product form's photo section. */
+export const photoSection = (page: Page) => page.getByRole('group', { name: 'Ảnh sản phẩm (không bắt buộc)' })
+
+/** Chooses a file in the photo section, as the device's file picker would hand it over. */
+export async function choosePhoto(page: Page, buffer: Buffer, name = 'anh.jpg', mimeType = 'image/jpeg') {
+  await photoSection(page).locator('input[type="file"]').setInputFiles({ name, mimeType, buffer })
 }

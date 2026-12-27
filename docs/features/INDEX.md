@@ -16,3 +16,4 @@ Status: `spec` → `planned` → `in-progress` → `verified` → `done` (once i
 | 12-db-down-test-flaky | done | david | [features/_archive/12-db-down-test-flaky/](_archive/12-db-down-test-flaky/) |
 | 15-stepper-hover-covers-border | verified | david | [features/15-stepper-hover-covers-border/](15-stepper-hover-covers-border/) |
 | implement-admin-feature | done | david | [features/_archive/implement-admin-feature/](_archive/implement-admin-feature/) |
+| admin-image-feature | in-progress | david | [features/admin-image-feature/](admin-image-feature/) |
