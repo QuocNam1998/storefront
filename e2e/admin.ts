@@ -31,7 +31,7 @@ export const ADMIN_PAGES = [
 /** Signs in on the sign-in page and waits for the page that was asked for. */
 export async function signIn(page: Page, next = '/admin') {
   await page.goto(`/admin/sign-in?next=${encodeURIComponent(next)}`)
-  await page.getByLabel('Mật khẩu').fill(TEST_ADMIN_PASSWORD)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(TEST_ADMIN_PASSWORD)
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await expect(page).toHaveURL(next)
 }

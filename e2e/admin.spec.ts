@@ -6,7 +6,7 @@ import { ORDER, PAGES } from './seed'
 
 // Nothing here changes the database: signing in and out only changes this browser's cookies.
 
-const password = (page: Page) => page.getByLabel('Mật khẩu')
+const password = (page: Page) => page.getByLabel('Mật khẩu', { exact: true })
 const signInButton = (page: Page) => page.getByRole('button', { name: 'Đăng nhập' })
 
 test.describe('R1, R2, R3: signing in and out', () => {

@@ -655,7 +655,7 @@ test('R35: from the keyboard alone, sign in, filter and open an order, back out 
   }
 
   await page.goto('/admin/sign-in')
-  await tabTo(page, page.getByLabel('Mật khẩu'))
+  await tabTo(page, page.getByLabel('Mật khẩu', { exact: true }))
   await page.keyboard.type(TEST_ADMIN_PASSWORD)
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/admin')
