@@ -9,6 +9,7 @@ import {
   type CategoryField,
   type PackField,
   type PackForm,
+  type Photo,
   type ProductField,
   type SaveResult,
 } from '@/lib/admin-forms'
@@ -71,11 +72,13 @@ function isForm<K extends string>(value: unknown, fields: readonly K[]): value i
   return typeof value === 'object' && value !== null && fields.every((f) => typeof (value as Record<string, unknown>)[f] === 'string')
 }
 
-/** Adds a product (id null) or saves one, answering with each field's problem or the product's id (R7, R15). */
-export async function saveProductForm(id: unknown, form: unknown): Promise<SaveResult<ProductField>> {
+const isPhoto = (value: unknown): value is Photo => value === 'keep' || value === 'remove' || value instanceof Blob
+
+/** Adds a product (id null) or saves one with its photo, answering with each field's problem or the product's id (R7, R15). */
+export async function saveProductForm(id: unknown, form: unknown, photo: unknown = 'keep'): Promise<SaveResult<ProductField>> {
   await requireAdmin()
-  if (!isIdOrNew(id) || !isForm(form, PRODUCT_FIELDS)) throw new Error('Not a product form')
-  return saveProduct(id, form)
+  if (!isIdOrNew(id) || !isForm(form, PRODUCT_FIELDS) || !isPhoto(photo)) throw new Error('Not a product form')
+  return saveProduct(id, form, photo)
 }
 
 /** Hides a product from the store or shows it again, and answers with whether it's now hidden (R17). */

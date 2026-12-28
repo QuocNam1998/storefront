@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { TEST_ADMIN_PASSWORD } from '../db/db.mjs'
-import { signIn } from './admin'
+import { expectAccessibleAtBothWidths } from './accessible'
+import { ADMIN_SIZES, choosePhoto, photoSection, servePhotos, sharp, signIn } from './admin'
 import { cartFor, resetDatabase, sql, updatePack, updateProduct } from './db'
+import { PHOTO_PORT } from './photo-store.mjs'
 import { ORDER, seedOrder } from './seed'
 import { tabTo } from './keyboard'
 import { fillCheckout, placeOrder } from './shopper'
@@ -655,7 +657,7 @@ test('R35: from the keyboard alone, sign in, filter and open an order, back out 
   }
 
   await page.goto('/admin/sign-in')
-  await tabTo(page, page.getByLabel('Mật khẩu'))
+  await tabTo(page, page.getByLabel('Mật khẩu', { exact: true }))
   await page.keyboard.type(TEST_ADMIN_PASSWORD)
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/admin')
@@ -703,4 +705,297 @@ test('R35: from the keyboard alone, sign in, filter and open an order, back out 
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   expect((await sql`select count(*)::int as n from categories where slug = 'ca-phe'`)[0].n).toBe(0)
   expect((await sql`select status from orders where code = ${ORDER.code}`)[0].status).toBe('new')
+})
+
+test.describe('admin-image-feature: product photos', () => {
+  const NAME = 'Nước suối tinh khiết'
+  const save = (page: Page) => page.getByRole('button', { name: 'Lưu' }).click()
+  const saveMessage = (page: Page) => page.getByRole('main').getByRole('status').filter({ hasText: /Đã lưu|Không lưu/ })
+  const note = (page: Page) => photoSection(page).getByRole('status')
+  const preview = (page: Page) => photoSection(page).getByRole('img')
+  const placeholder = (scope: Locator) => scope.locator('[aria-hidden="true"].bg-tint-drinks').first()
+  const setPhotoStore = (mode: 'ok' | 'down') => fetch(`http://localhost:${PHOTO_PORT}/?mode=${mode}`)
+  const savedImage = async () => (await sql<{ image_url: string | null }[]>`select image_url from products where id = 9`)[0].image_url
+
+  const RED = '#ff0000'
+  const GREEN = '#00ff00'
+  const BLUE = '#0000ff'
+  const plain = (color: string, width = 400, height = 400) => sharp({ create: { width, height, channels: 3, background: color } })
+  const jpeg = (color: string) => plain(color).jpeg().toBuffer()
+
+  /** The strongest color of an image as the browser draws it, at points given as shares of its width and height. */
+  async function colors(image: Locator, points: [number, number][]) {
+    await expect(image).toBeVisible()
+    return image.evaluate(async (img: HTMLImageElement, at) => {
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = img.naturalWidth
+      canvas.height = img.naturalHeight
+      const context = canvas.getContext('2d')
+      context?.drawImage(img, 0, 0)
+      return at.map(([x, y]) => {
+        const rgb = [...(context?.getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height), 1, 1).data ?? [])].slice(0, 3)
+        return ['red', 'green', 'blue'][rgb.indexOf(Math.max(...rgb))]
+      })
+    }, points)
+  }
+
+  /** Chooses a photo, saves it and gives back the address it was stored at. */
+  async function savePhoto(page: Page, photo: Buffer) {
+    await choosePhoto(page, photo)
+    await expect(note(page)).toHaveText('Ảnh mới, chưa lưu.')
+    await save(page)
+    await expect(saveMessage(page)).toHaveText('Đã lưu.')
+    await expect(note(page)).toHaveText('')
+    return savedImage()
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await setPhotoStore('ok')
+    await servePhotos(page)
+  })
+
+  test('R3, R4, R6, R10: a photo added, replaced and removed changes in the store only once saved, and then everywhere', async ({ page }) => {
+    await cartFor(page.context(), [{ sku: BOTTLE, qty: 1 }])
+    await signIn(page, '/admin/products/9')
+    const shopper = await page.context().newPage()
+
+    /** Loads each place the store shows the product's image, and checks it has this photo, or the placeholder. */
+    async function expectInStore(address: string | null) {
+      const check = async (scope: Locator) => {
+        if (address) await expect(scope.getByRole('img', { name: NAME }).first()).toHaveAttribute('src', address)
+        else {
+          await expect(placeholder(scope)).toBeVisible()
+          await expect(scope.getByRole('img', { name: NAME })).toHaveCount(0)
+        }
+      }
+      const tile = shopper.getByRole('article').filter({ has: shopper.getByRole('heading', { name: NAME, exact: true }) })
+      await shopper.goto('/')
+      await check(tile)
+      await check(shopper.getByRole('complementary', { name: 'Giỏ hàng' }).getByRole('listitem').first())
+      await shopper.getByRole('button', { name: 'Mở giỏ hàng, 1 món' }).first().click()
+      await check(shopper.getByRole('dialog', { name: 'Giỏ hàng' }).getByRole('listitem').first())
+      await shopper.goto('/p/nuoc-khoang-thien-nhien')
+      await check(tile)
+      await shopper.goto('/p/nuoc-suoi-tinh-khiet')
+      await check(shopper.getByRole('main'))
+      await shopper.goto('/cart')
+      await check(shopper.getByRole('main').getByRole('listitem').first())
+    }
+
+    // Red, green and blue side by side: only the green middle is left once it's cropped.
+    const side = await plain(RED, 400, 600).png().toBuffer()
+    const landscape = await plain(GREEN, 1400, 600)
+      .composite([
+        { input: side, left: 0, top: 0 },
+        { input: await plain(BLUE, 400, 600).png().toBuffer(), left: 1000, top: 0 },
+      ])
+      .jpeg()
+      .toBuffer()
+    await choosePhoto(page, landscape)
+    await expect(note(page)).toHaveText('Ảnh mới, chưa lưu.')
+    expect(await colors(preview(page), [[0.03, 0.5], [0.5, 0.5], [0.97, 0.5]])).toEqual(['green', 'green', 'green'])
+    await expectInStore(null)
+    const first = await savePhoto(page, landscape)
+    await expectInStore(first)
+
+    const second = await savePhoto(page, await jpeg(RED))
+    expect(second).not.toBe(first)
+    await expectInStore(second)
+
+    await photoSection(page).getByRole('button', { name: 'Xóa ảnh' }).click()
+    await expect(note(page)).toHaveText('Ảnh sẽ bị xóa khi lưu.')
+    await expect(placeholder(photoSection(page))).toBeVisible()
+    await expectInStore(second)
+    await save(page)
+    await expect(saveMessage(page)).toHaveText('Đã lưu.')
+    await expect(note(page)).toHaveText('')
+    await expectInStore(null)
+  })
+
+  test('R5: a PDF, an 11 MB photo and a text file named .jpg are refused with their own message, until a PNG is chosen', async ({ page }) => {
+    await signIn(page, '/admin/products/9')
+    for (const [file, type, message] of [
+      [Buffer.from('%PDF-1.7'), 'application/pdf', 'Chỉ nhận ảnh JPEG, PNG hoặc WebP.'],
+      [Buffer.alloc(11 * 1024 * 1024), 'image/jpeg', 'Ảnh lớn hơn 10 MB. Vui lòng chọn ảnh nhỏ hơn.'],
+      [Buffer.from('không phải ảnh'), 'image/jpeg', 'Không đọc được ảnh này. Vui lòng chọn ảnh khác.'],
+    ] as const) {
+      await choosePhoto(page, file, 'tep', type)
+      await expect(note(page)).toHaveText(message)
+      await expect(placeholder(photoSection(page))).toBeVisible()
+    }
+    await choosePhoto(page, await plain(GREEN).png().toBuffer(), 'anh.png', 'image/png')
+    await expect(note(page)).toHaveText('Ảnh mới, chưa lưu.')
+    expect(await colors(preview(page), [[0.5, 0.5]])).toEqual(['green'])
+  })
+
+  test('R6: a new product and its photo are added by one save and are still there after a reload', async ({ page }) => {
+    await signIn(page, '/admin/products/new')
+    await page.getByLabel('Tên sản phẩm', { exact: true }).fill('Trà ô long')
+    await page.getByRole('combobox', { name: 'Danh mục con' }).click()
+    await page.getByRole('option', { name: 'Trà', exact: true }).click()
+    await choosePhoto(page, await jpeg(GREEN))
+    await expect(note(page)).toHaveText('Ảnh mới, chưa lưu.')
+    await save(page)
+    await expect(saveMessage(page)).toHaveText('Đã lưu.')
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trà ô long')
+    expect(await colors(preview(page), [[0.5, 0.5]])).toEqual(['green'])
+  })
+
+  test('R7, R8: when the photo can’t be stored nothing is saved and it stays in the form, and a later save keeps it', async ({ page }) => {
+    const before = await sql`select * from products order by id`
+    await signIn(page, '/admin/products/9')
+    const name = page.getByLabel('Tên sản phẩm', { exact: true })
+    await choosePhoto(page, await jpeg(GREEN))
+    await expect(note(page)).toHaveText('Ảnh mới, chưa lưu.')
+    await name.fill('')
+    await save(page)
+    await expect(name).toHaveAccessibleDescription('Vui lòng nhập tên sản phẩm.')
+    await expect(note(page)).toHaveText('Ảnh mới, chưa lưu.')
+
+    await name.fill('Nước suối mới')
+    await setPhotoStore('down')
+    await save(page)
+    await expect(saveMessage(page)).toHaveText('Không lưu được. Vui lòng thử lại.')
+    await expect(note(page)).toHaveText('Ảnh mới, chưa lưu.')
+    expect(await colors(preview(page), [[0.5, 0.5]])).toEqual(['green'])
+    expect(await sql`select * from products order by id`).toEqual(before)
+
+    await setPhotoStore('ok')
+    await save(page)
+    await expect(saveMessage(page)).toHaveText('Đã lưu.')
+    const address = await savedImage()
+    expect(address).toMatch(/^\/photos\/products\/[0-9a-f]{64}\.webp$/)
+    expect((await sql`select name from products where id = 9`)[0].name).toBe('Nước suối mới')
+
+    await page.getByLabel('Mô tả (không bắt buộc)', { exact: true }).fill('Mô tả mới.')
+    await save(page)
+    await expect.poll(async () => (await sql`select description from products where id = 9`)[0].description).toBe('Mô tả mới.')
+    expect(await savedImage()).toBe(address)
+  })
+
+  test('R9: sent straight to the server, a photo is refused when signed out, and a PDF or an 11 MB file when signed in', async ({ page, request }) => {
+    await signIn(page, '/admin/products/9')
+    const sent = page.waitForRequest((r) => r.method() === 'POST' && Boolean(r.headers()['next-action']))
+    await save(page)
+    const action = (await sent).headers()['next-action']
+    await expect(saveMessage(page)).toHaveText('Đã lưu.')
+
+    const form = { name: 'Gửi thẳng', slug: 'gui-thang', subcategory: 'nuoc-suoi', description: '', origin: '', storage: '', brand: '', place: '9' }
+    /** Sends the save the form would send, with this file as its photo. */
+    const send = (from: typeof request, buffer: Buffer) => {
+      const multipart = new FormData()
+      // The file has to come before the fields that mention it.
+      multipart.append('1', new File([new Uint8Array(buffer)], 'blob', { type: 'image/jpeg' }))
+      multipart.append('0', JSON.stringify([9, form, '$B1']))
+      return from.post('/admin/products/9', { headers: { 'next-action': action, accept: 'text/x-component' }, multipart, maxRedirects: 0 })
+    }
+    const before = await sql`select * from products order by id`
+    const photo = await jpeg(GREEN)
+    await send(request, photo)
+    for (const file of [Buffer.from('%PDF-1.7'), Buffer.alloc(11 * 1024 * 1024)]) expect((await send(page.request, file)).ok()).toBe(false)
+    expect(await sql`select * from products order by id`).toEqual(before)
+
+    // The same request with a real photo and a sign-in is saved, so the refusals above weren't for its shape.
+    expect((await send(page.request, photo)).ok()).toBe(true)
+    expect(await savedImage()).toMatch(/^\/photos\/products\//)
+  })
+
+  test('R11: a photo stored sideways with a rotation mark is upright in the preview and in the store', async ({ page }) => {
+    // Upright, it's red above blue. Its pixels are stored a quarter turn to the left, with the mark that turns them back.
+    const upright = await plain(RED).composite([{ input: await plain(BLUE, 400, 200).png().toBuffer(), left: 0, top: 200 }]).png().toBuffer()
+    const sideways = await sharp(upright).rotate(-90).jpeg().withMetadata({ orientation: 6 }).toBuffer()
+    const corners: [number, number][] = [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]
+    await signIn(page, '/admin/products/9')
+    await choosePhoto(page, sideways)
+    await expect(note(page)).toHaveText('Ảnh mới, chưa lưu.')
+    expect(await colors(preview(page), corners)).toEqual(['red', 'red', 'blue', 'blue'])
+    await savePhoto(page, sideways)
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    expect(await colors(page.getByRole('main').getByRole('img', { name: NAME }), corners)).toEqual(['red', 'red', 'blue', 'blue'])
+  })
+
+  test('R12: a large detailed photo with a location reaches shoppers sharp enough, at 300 KB or less, without the location', async ({ page }) => {
+    const large = await sharp({ create: { width: 3000, height: 2400, channels: 3, background: GREEN, noise: { type: 'gaussian', mean: 128, sigma: 30 } } })
+      .jpeg({ quality: 95 })
+      .withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '10/1 46/1 0/1' } })
+      .toBuffer()
+    expect(large.length).toBeGreaterThan(5 * 1024 * 1024)
+    expect(large.length).toBeLessThan(10 * 1024 * 1024)
+    await signIn(page, '/admin/products/9')
+    const address = await savePhoto(page, large)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const response = page.waitForResponse((r) => r.url().endsWith(String(address)))
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    const received = await (await response).body()
+    expect(received.length).toBeLessThanOrEqual(300_000)
+    const { width, exif } = await sharp(received).metadata()
+    expect(exif).toBeUndefined()
+    const area = await page.getByRole('main').getByRole('img', { name: NAME }).boundingBox()
+    expect(width).toBeGreaterThanOrEqual(area?.width ?? Infinity)
+  })
+
+  test('R13: hiding and showing the product, or closing and reopening the store, keeps the photo, and a closed store takes a new one', async ({ page }) => {
+    await signIn(page, '/admin/products/9')
+    const first = await savePhoto(page, await jpeg(GREEN))
+    await page.getByRole('button', { name: 'Ẩn sản phẩm' }).click()
+    await page.getByRole('button', { name: 'Hiện lại sản phẩm' }).click()
+    await expect(page.getByRole('button', { name: 'Ẩn sản phẩm' })).toBeVisible()
+    await page.getByRole('button', { name: 'Đóng cửa hàng để cập nhật' }).click()
+    await expect(page.getByRole('button', { name: 'Mở lại cửa hàng' })).toBeVisible()
+    expect(await savedImage()).toBe(first)
+
+    const second = await savePhoto(page, await jpeg(RED))
+    const shopper = await page.context().newPage()
+    await shopper.goto('/p/nuoc-suoi-tinh-khiet')
+    await expect(shopper.getByRole('main').getByRole('img', { name: NAME })).toHaveAttribute('src', String(second))
+    await page.getByRole('button', { name: 'Mở lại cửa hàng' }).click()
+    await expect(page.getByRole('button', { name: 'Đóng cửa hàng để cập nhật' })).toBeVisible()
+    expect(await savedImage()).toBe(second)
+  })
+
+  test('R14, R15: from the keyboard alone a photo is chosen, replaced and removed, focus stays in the section, and a saved photo passes axe at both widths', async ({ page }) => {
+    await signIn(page, '/admin/products/9')
+    const button = (name: string) => photoSection(page).getByRole('button', { name })
+    /** Presses Enter on the focused control and hands this photo to the file picker it opens. */
+    const pick = async (color: string) => {
+      const opened = page.waitForEvent('filechooser')
+      await page.keyboard.press('Enter')
+      await (await opened).setFiles({ name: 'anh.jpg', mimeType: 'image/jpeg', buffer: await jpeg(color) })
+    }
+    await tabTo(page, button('Chọn ảnh'))
+    await pick(GREEN)
+    await expect(note(page)).toHaveText('Ảnh mới, chưa lưu.')
+    await expect(button('Đổi ảnh')).toBeFocused()
+    const first = await preview(page).getAttribute('src')
+    await pick(RED)
+    await expect(preview(page)).not.toHaveAttribute('src', String(first))
+    expect(await colors(preview(page), [[0.5, 0.5]])).toEqual(['red'])
+    await expect(button('Đổi ảnh')).toBeFocused()
+    await tabTo(page, page.getByRole('button', { name: 'Lưu' }))
+    await page.keyboard.press('Enter')
+    await expect(saveMessage(page)).toHaveText('Đã lưu.')
+
+    await page.reload()
+    await expect(preview(page)).toBeVisible()
+    await expectAccessibleAtBothWidths(page, ADMIN_SIZES)
+    await tabTo(page, button('Đổi ảnh'))
+    await page.keyboard.press('Tab')
+    await expect(button('Xóa ảnh')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(note(page)).toHaveText('Ảnh sẽ bị xóa khi lưu.')
+    await expect(button('Chọn ảnh')).toBeFocused()
+    await expect(button('Xóa ảnh')).toHaveCount(0)
+  })
+
+  test('R16: a saved photo that answers 404 shows the placeholder, and a new one can be chosen and saved', async ({ page }) => {
+    await updateProduct('nuoc-suoi-tinh-khiet', { image_url: '/photos/khong-co.png' })
+    await signIn(page, '/admin/products/9')
+    await expect(placeholder(photoSection(page))).toBeVisible()
+    await expect(photoSection(page).getByRole('button')).toHaveText(['Đổi ảnh', 'Xóa ảnh'])
+    await savePhoto(page, await jpeg(GREEN))
+    await page.reload()
+    expect(await colors(preview(page), [[0.5, 0.5]])).toEqual(['green'])
+  })
 })

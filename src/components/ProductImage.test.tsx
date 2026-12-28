@@ -36,6 +36,11 @@ describe('ProductImage', () => {
     }
   })
 
+  it('shows a photo just chosen on this page', () => {
+    render(<ProductImage product={{ ...chips, image: 'blob:http://localhost:5173/1' }} />)
+    expect(screen.getByRole('img').getAttribute('src')).toBe('blob:http://localhost:5173/1')
+  })
+
   it('never trusts an address that only looks like a path on this site', () => {
     render(<ProductImage product={{ ...chips, image: '//anh.example.com/khoai-tay.jpg' }} />)
     expect(screen.queryByRole('img')).toBeNull()

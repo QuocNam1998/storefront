@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { put } from '@vercel/blob'
+import sharp from 'sharp'
 import {
   checkPack,
   checkProduct,
@@ -5,6 +8,7 @@ import {
   parseWhole,
   type PackField,
   type PackForm,
+  type Photo,
   type ProductField,
   type ProductForm,
   type SaveResult,
@@ -44,19 +48,21 @@ export async function listProducts(): Promise<ProductRow[]> {
 export interface AdminProduct {
   id: number
   hidden: boolean
+  /** The address of its photo, if it has one. */
+  image: string | null
   form: ProductForm
 }
 
 /** A product as its edit form shows it, or null when there's no such product. */
 export async function getProductForAdmin(id: number): Promise<AdminProduct | null> {
-  const [row] = await withTimeout(sql<(Omit<ProductForm, 'place'> & { hidden: boolean; place: number })[]>`
-    select p.hidden, p.name, p.slug, sub.slug as subcategory, p.description, p.origin, p.storage, coalesce(p.brand, '') as brand,
+  const [row] = await withTimeout(sql<(Omit<ProductForm, 'place'> & { hidden: boolean; image: string | null; place: number })[]>`
+    select p.hidden, p.image_url as image, p.name, p.slug, sub.slug as subcategory, p.description, p.origin, p.storage, coalesce(p.brand, '') as brand,
       (select count(*)::int + 1 from products q where (q.position, q.id) < (p.position, p.id)) as place
     from products p join categories sub on sub.id = p.category_id
     where p.id = ${id}`)
   if (!row) return null
-  const { hidden, place, ...form } = row
-  return { id, hidden, form: { ...form, place: String(place) } }
+  const { hidden, image, place, ...form } = row
+  return { id, hidden, image, form: { ...form, place: String(place) } }
 }
 
 /** The place a new product starts at: last in the popularity order. */
@@ -65,14 +71,45 @@ export async function newProductPlace(): Promise<number> {
   return row.place
 }
 
+/** The most a photo sent to shoppers can weigh, in bytes (admin-image-feature R12). */
+const PHOTO_LIMIT = 300_000
+
+/**
+ * Makes the store's copy of a photo, upright, at most 1000 px and 300 KB, and without the place it was taken, and
+ * keeps it under a name made from its content, so a new photo never shows an old copy (decision 0015). Gives back its
+ * address. Fails for anything that isn't a whole JPEG, PNG or WebP image (admin-image-feature R9, R11, R12).
+ */
+async function storePhoto(photo: Blob): Promise<string> {
+  const original = sharp(Buffer.from(await photo.arrayBuffer()))
+  const { format } = await original.metadata()
+  if (!['jpeg', 'png', 'webp'].includes(format)) throw new Error(`Not a photo: ${format}`)
+  const small = original.autoOrient().resize(1000, 1000, { fit: 'inside', withoutEnlargement: true })
+  for (const quality of [80, 60, 40, 20]) {
+    const file = await small.clone().webp({ quality }).toBuffer()
+    if (file.length > PHOTO_LIMIT) continue
+    const name = createHash('sha256').update(file).digest('hex')
+    const { url } = await put(`products/${name}.webp`, file, {
+      access: 'public',
+      contentType: 'image/webp',
+      // Saving the same photo again writes the same file.
+      allowOverwrite: true,
+      cacheControlMaxAge: 365 * 24 * 60 * 60,
+      abortSignal: AbortSignal.timeout(10_000),
+    })
+    return url
+  }
+  throw new Error('The photo is over 300 KB even at the lowest quality')
+}
+
 /**
  * Adds a product (no id) or saves one, and moves it to its place in the popularity order, renumbering the rest
  * (R7, R8). Refused, with each field's reason, when a check fails, the subcategory isn't a subcategory (R22) or
- * another product has the slug.
+ * another product has the slug. A new photo is stored first, so if that fails nothing is saved (admin-image-feature R7).
  */
-export async function saveProduct(id: number | null, form: ProductForm): Promise<SaveResult<ProductField>> {
+export async function saveProduct(id: number | null, form: ProductForm, photo: Photo = 'keep'): Promise<SaveResult<ProductField>> {
   const errors = checkProduct(form)
   if (Object.keys(errors).length > 0) return { errors }
+  const image = photo instanceof Blob ? { image_url: await storePhoto(photo) } : photo === 'remove' ? { image_url: null } : {}
   try {
     return await withTimeout(
       sql.begin(async (tx): Promise<SaveResult<ProductField>> => {
@@ -86,6 +123,7 @@ export async function saveProduct(id: number | null, form: ProductForm): Promise
           origin: form.origin.trim(),
           storage: form.storage.trim(),
           brand: form.brand.trim() || null,
+          ...image,
         }
         const [saved] =
           id === null
