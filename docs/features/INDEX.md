@@ -17,4 +17,4 @@ Status: `spec` → `planned` → `in-progress` → `verified` → `done` (once i
 | 15-stepper-hover-covers-border | done | david | [features/_archive/15-stepper-hover-covers-border/](_archive/15-stepper-hover-covers-border/) |
 | implement-admin-feature | done | david | [features/_archive/implement-admin-feature/](_archive/implement-admin-feature/) |
 | admin-image-feature | done | david | [features/_archive/admin-image-feature/](_archive/admin-image-feature/) |
-| 26-cart-load-taken-for-add | in-progress | david | [features/26-cart-load-taken-for-add/](26-cart-load-taken-for-add/) |
+| 26-cart-load-taken-for-add | done | david | [features/_archive/26-cart-load-taken-for-add/](_archive/26-cart-load-taken-for-add/) |

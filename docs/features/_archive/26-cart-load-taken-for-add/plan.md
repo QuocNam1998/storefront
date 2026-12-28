@@ -38,7 +38,7 @@ Work on `chore/archive-15-stepper-hover-covers-border`, PR #25's branch.
 - [x] **2. Fix.** Change `answered()` and its comment. The new test passes 20 times in a row. (R1, R2)
 - [x] **3. The reported failure.** With the cart load held back by 150 ms in a throwaway copy, "a shopper orders one product from a tile and one from its product page" passes 20 times in a row. (R1)
 - [x] **4. Check.** Run `pnpm check`. Confirm nothing under `src/` changed. (R2, R3)
-- [ ] **5. CI.** Commit and push to PR #25, naming its failed check and issue #26, and confirm its CI passes. (R3)
+- [x] **5. CI.** Commit and push to PR #25, naming its failed check and issue #26, and confirm its CI passes. (R3)
 
 ## Tests
 
