@@ -4,6 +4,7 @@ import { ChevronLeft, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { useRef, useState, useTransition, type FormEvent } from 'react'
 import { MoveButtons, SaveRow } from '@/components/admin/AdminControls'
+import { PhotoField, type PhotoChoice } from '@/components/admin/PhotoField'
 import { useSave } from '@/components/admin/useSave'
 import { ErrorText, Field } from '@/components/FormField'
 import { Badge } from '@/components/ui/badge'
@@ -146,7 +147,7 @@ function SubcategoryField({ categories, value, onChange, error }: { categories: 
 
 interface Props {
   /** A new product has no id until its first save. */
-  product: { id: number | null; hidden: boolean; form: ProductForm }
+  product: { id: number | null; hidden: boolean; image: string | null; form: ProductForm }
   categories: Category[]
   packs: AdminPack[]
 }
@@ -157,6 +158,9 @@ export function AdminProduct({ product, categories, packs }: Props) {
   const [id, setId] = useState(product.id)
   const [title, setTitle] = useState(product.id === null ? 'Thêm sản phẩm' : product.form.name)
   const [form, setForm] = useState(product.form)
+  // The photo the store has now, and what the next save does with it (admin-image-feature R3, R4).
+  const [savedImage, setSavedImage] = useState(product.image)
+  const [photo, setPhoto] = useState<PhotoChoice>({ send: 'keep', image: product.image })
   // A new product's slug follows its name until Thy types her own (R8).
   const [ownSlug, setOwnSlug] = useState(product.id !== null)
   const { pending, errors, message, save } = useSave<ProductField>(formRef)
@@ -171,8 +175,11 @@ export function AdminProduct({ product, categories, packs }: Props) {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     save(
-      () => saveProductForm(id, form),
+      () => saveProductForm(id, form, photo.send),
       (saved) => {
+        setSavedImage(photo.image)
+        // A photo chosen or removed while the save was on its way still waits for the next save.
+        setPhoto((now) => (now === photo ? { send: 'keep', image: photo.image } : now))
         setTitle(form.name.trim())
         // A product just added stays on this page, which is now its edit page.
         if (id === null) {
@@ -198,6 +205,16 @@ export function AdminProduct({ product, categories, packs }: Props) {
 
         <form ref={formRef} onSubmit={onSubmit} noValidate className="max-w-2xl space-y-6">
           <div className="space-y-5 rounded-2xl border border-line bg-surface p-5">
+            <PhotoField
+              product={{
+                name: form.name,
+                categorySlug: categories.find((c) => c.subcategories.some((s) => s.slug === form.subcategory))?.slug ?? '',
+                subcategorySlug: form.subcategory,
+              }}
+              photo={photo}
+              saved={savedImage !== null}
+              onChange={setPhoto}
+            />
             <Field id="name" label="Tên sản phẩm" value={form.name} onChange={setName} error={errors.name} />
             <Field id="slug" label="Đường dẫn" value={form.slug} onChange={setSlug} error={errors.slug} />
             <SubcategoryField categories={categories} value={form.subcategory} onChange={set('subcategory')} error={errors.subcategory} />

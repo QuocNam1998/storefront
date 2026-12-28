@@ -11,7 +11,7 @@ export default async function Page() {
     <WhenReady data={Promise.all([newProductPlace(), getCatalog()])} fallback={<AdminFormSkeleton />}>
       {([place, { categories }]) => (
         <AdminProduct
-          product={{ id: null, hidden: false, form: { name: '', slug: '', subcategory: '', description: '', origin: '', storage: '', brand: '', place: String(place) } }}
+          product={{ id: null, hidden: false, image: null, form: { name: '', slug: '', subcategory: '', description: '', origin: '', storage: '', brand: '', place: String(place) } }}
           categories={categories}
           packs={[]}
         />

@@ -47,6 +47,9 @@ export const PRODUCT_FIELDS = ['name', 'slug', 'subcategory', 'description', 'or
 export type ProductForm = Record<(typeof PRODUCT_FIELDS)[number], string>
 export type ProductField = 'name' | 'slug' | 'subcategory' | 'place'
 
+/** What a save does with a product's photo: leave it alone, take it away, or put this one in its place (admin-image-feature R6, R8). */
+export type Photo = 'keep' | 'remove' | Blob
+
 const PRODUCT_CHECKS: Record<ProductField, (f: ProductForm) => string | undefined> = {
   name: (f) => (f.name.trim() ? undefined : 'Vui lòng nhập tên sản phẩm.'),
   slug: (f) => slugProblem(f.slug),

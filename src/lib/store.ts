@@ -35,9 +35,9 @@ export const STOCK_LIMIT_TEXT = 'Đã đạt số lượng còn trong kho'
 
 /**
  * The hosts, besides the store itself, whose images the store shows (R21). Any other address shows the placeholder
- * and is never requested. The admin feature adds its image storage here.
+ * and is never requested. The one here is the store's own Vercel Blob store, where product photos are kept (decision 0015).
  */
-export const TRUSTED_IMAGE_HOSTS: string[] = []
+export const TRUSTED_IMAGE_HOSTS: string[] = ['onvutemzyeird21t.public.blob.vercel-storage.com']
 
 /** The most a cart line can hold of a pack: what is left of it, and never more than 99 (R6). */
 export function lineLimit(stock: number): number {
