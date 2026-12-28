@@ -11,7 +11,7 @@ The store already shows `products.image_url` everywhere through `ProductImage`, 
 **Saving.** The form keeps the photo as `'keep'`, `'remove'` or the new JPEG, and passes it to the existing `saveProductForm` action as a third argument. `useSave` already gives the button text, messages, and a form that keeps its values after a failure (R6, R7). In `saveProduct`:
 
 1. `checkProduct` runs first, so a form with an empty name uploads nothing.
-2. A new photo goes through `sharp` and then to Vercel Blob ([decision 0015](../../decisions/0015-product-photos-on-vercel-blob.md)).
+2. A new photo goes through `sharp` and then to Vercel Blob ([decision 0015](../../../decisions/0015-product-photos-on-vercel-blob.md)).
 3. The existing transaction writes `image_url` with the other fields.
 
 If step 2 fails, the transaction never starts. If step 3 is refused, for example because the slug is taken, the uploaded file is unused and the product is unchanged. Saving again writes the same file.
@@ -48,7 +48,7 @@ Work on the `feature/upload-product-image` branch, off `develop`.
 - [x] **3. The stand-in and the browser tests for saving.** `e2e/photo-store.mjs`, `playwright.config.ts`, and tests that add, replace and remove a photo and follow it through the store. (R6, R7, R8, R9, R10, R11, R12, R13)
 - [x] **4. Widths, keyboard and accessibility.** Browser tests for the section at 412 and 1280 px, with and without a photo. (R14, R15)
 - [x] **5. Visual check** with the `storefront-ui` skill: the form, a tile, the product page and a cart line with a real photo, at both widths. (R1, R10, R12, R14)
-- [ ] **6. The real photo store.** David creates the public Blob store in Vercel and connects it to Production only. Its host then goes into `TRUSTED_IMAGE_HOSTS`. After the deploy, David saves one photo from an iPhone, including a HEIC one, and checks that it shows upright in the store. (R2, R10, R11, R17)
+- [x] **6. The real photo store.** David creates the public Blob store in Vercel and connects it to Production only. Its host then goes into `TRUSTED_IMAGE_HOSTS`. After the deploy, David saves one photo from an iPhone, including a HEIC one, and checks that it shows upright in the store. (R2, R10, R11, R17)
 - [x] **7. Update `docs/architecture.md`** and run `pnpm check`.
 
 ## Tests
