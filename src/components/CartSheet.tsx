@@ -7,7 +7,7 @@ import { CartLineRow } from '@/components/CartLineRow'
 import { FreeDeliveryProgress } from '@/components/FreeDeliveryProgress'
 import { CartLinesSkeleton } from '@/components/Skeletons'
 import { formatPrice } from '@/lib/store'
-import { useCart } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
 
 export function CartSheet() {
   const { loaded, lines, subtotal, isOpen, setOpen } = useCart()

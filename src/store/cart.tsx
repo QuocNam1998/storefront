@@ -1,10 +1,12 @@
 'use client'
 
-import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useOptimistic, useState, type ReactNode } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useState, type ReactNode } from 'react'
 import type { Pack } from '@/data/catalog'
 import { changeCart, loadCart } from '@/lib/actions'
 import type { CartLine, CartProduct } from '@/lib/carts'
 import { lineLimit } from '@/lib/store'
+import { currentAddress } from '@/lib/utils'
+import { CartContext, type CartContextValue } from '@/store/cart-context'
 
 // Where the store kept the cart and orders before they moved to the server. The cart is read once, moved, then removed
 // (R9). The orders are only removed, never read (R13).
@@ -12,26 +14,6 @@ const OLD_CART_KEY = 'thy-store.cart'
 const OLD_ORDERS_KEY = 'thy-store.orders'
 // How long the "couldn't update" message stays (R16).
 const NOTICE_MS = 5000
-
-interface CartContextValue {
-  /** False until the server has sent the cart, which happens once the page has loaded in the browser. */
-  loaded: boolean
-  lines: CartLine[]
-  count: number
-  subtotal: number
-  isOpen: boolean
-  setOpen: (open: boolean) => void
-  add: (product: CartProduct, pack: Pack, qty: number) => void
-  getQty: (packId: number) => number
-  setQty: (packId: number, qty: number) => void
-  remove: (packId: number) => void
-  /** Puts in the cart the server sent back from checkout: empty once an order is placed, or with fresh prices. */
-  replace: (lines: CartLine[]) => void
-  /** True for a few seconds after the server couldn't save a change. */
-  notice: boolean
-}
-
-const CartContext = createContext<CartContextValue | null>(null)
 
 interface Change {
   product: CartProduct
@@ -63,13 +45,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, show] = useOptimistic(saved, withChange)
   const [isOpen, setOpen] = useState(false)
   const [notice, setNotice] = useState(false)
+  const [closedAt, setClosedAt] = useState<string | null>(null)
 
   // The server-rendered page never depends on the shopper, so the cart loads once the page has started up.
   useEffect(() => {
     const oldCart = readOldCart()
-    void loadCart(oldCart).then((fresh) => {
-      // Removed only once the server holds it, so a failed load never loses the old cart.
-      if (oldCart !== undefined) localStorage.removeItem(OLD_CART_KEY)
+    void loadCart(oldCart).then(({ lines: fresh, open }) => {
+      // Removed only once the server holds it, so a failed load never loses the old cart. A closed store doesn't take it
+      // yet, so it stays in the browser until the store is open (implement-admin-feature R40).
+      if (oldCart !== undefined && open) localStorage.removeItem(OLD_CART_KEY)
       setSaved(fresh)
       setLoaded(true)
     })
@@ -81,15 +65,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer)
   }, [notice])
 
-  // Shows the change at once. If the server can't save it, the cart goes back to what the server last confirmed.
+  // Shows the change at once. If the server can't save it, or the store is closed, the cart goes back to what the server
+  // last confirmed.
   const change = useCallback(
     (product: CartProduct, pack: Pack, qty: number) => {
       const next = Math.min(lineLimit(pack.stock), Math.max(0, qty))
+      const from = currentAddress()
       startTransition(async () => {
         show({ product, pack, qty: next })
         try {
           const fresh = await changeCart(pack.id, next)
-          startTransition(() => setSaved(fresh))
+          startTransition(() => (fresh === 'closed' ? setClosedAt(from) : setSaved(fresh)))
         } catch {
           setNotice(true)
         }
@@ -117,14 +103,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       remove: (packId) => setQty(packId, 0),
       replace: (fresh) => startTransition(() => setSaved(fresh)),
       notice,
+      closedAt,
+      storeClosed: setClosedAt,
     }
-  }, [loaded, lines, isOpen, change, notice])
+  }, [loaded, lines, isOpen, change, notice, closedAt])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
-}
-
-export function useCart() {
-  const ctx = useContext(CartContext)
-  if (!ctx) throw new Error('useCart must be used inside <CartProvider>')
-  return ctx
 }

@@ -16,7 +16,7 @@ The catalog, stock, carts and orders are kept in Postgres (Neon in production), 
 ```bash
 pnpm install
 docker compose up -d            # local Postgres on port 5433, with a dev and a test database
-cp .env.example .env.local      # points pnpm dev at the local dev database
+cp .env.example .env.local      # points pnpm dev at the local dev database; set ADMIN_PASSWORD there for /admin
 pnpm db:migrate                 # creates the tables and the starting catalog
 pnpm dev        # http://localhost:5173
 pnpm db:reset   # rebuild the local database from empty
@@ -40,7 +40,8 @@ pnpm check      # all of the above in one go
 | `/p/:slug` | Product page: pack choice, price and unit price, stock, quantity, similar products |
 | `/cart` | Full cart with the free-delivery progress bar (a cart drawer also opens from the header) |
 | `/checkout` | Name, phone, two-level Vietnamese address and an optional note; cash on delivery only |
-| `/order/:code` | Order confirmation, opened by its link on any device |
+| `/order/:code` | Order confirmation, opened by its link on any device, with the order's status |
+| `/admin` | Admin pages, behind one password: orders and their status, products, packs, prices and stock, categories, and closing the store while it's updated |
 
 Product tiles add a product's first pack straight from the grid and turn into a quantity control.
 
@@ -51,7 +52,9 @@ src/
   lib/db.ts               the Postgres client and the catalog read
   lib/carts.ts            the shopper's cart on the server
   lib/orders.ts           placing orders in one transaction, and reading them by link
-  lib/actions.ts          the server actions the browser calls
+  lib/actions.ts          the server actions the store calls
+  lib/admin-actions.ts    the server actions the admin pages call, each checking the sign-in
+  lib/products.ts, categories.ts   the admin pages' reads and writes
   lib/store.ts            price and unit-price formatting, discounts, delivery fee and promise, stock levels
   lib/search.ts           accent- and case-insensitive product search
   components/ProductImage photo, or a placeholder in the category color with the subcategory icon
@@ -62,6 +65,15 @@ db/
   migrations/             the tables and the starting catalog, in plain SQL
   db.mjs                  applies the migrations, or resets a local database
 ```
+
+## Admin pages
+
+The admin pages at `/admin` sign in with the password in `ADMIN_PASSWORD`. Without one set, no one can sign in. A sign-in lasts 7 days, and changing the password signs every browser out.
+
+- **Locally:** set `ADMIN_PASSWORD` in `.env.local`, then restart `pnpm dev`. The tests use their own password and don't need it.
+- **On Vercel:** set `ADMIN_PASSWORD` to a long password under the project's Settings → Environment Variables, for Production and Preview, then deploy again. Keep it out of the repository and out of `.env.local`.
+
+Nothing in the store links to `/admin`, and search engines are told not to index it.
 
 ## Design
 
@@ -79,6 +91,5 @@ One typeface, Be Vietnam Pro, with full Vietnamese glyphs. No drop shadows and n
 
 ## Next steps for a real store
 
-- Admin pages for Thy to see orders and edit the catalog, stock and prices.
 - Product photos in object storage (set a product's `image_url` to a host in `TRUSTED_IMAGE_HOSTS`; the placeholder steps aside on its own).
 - Shopper accounts, and a way to delete a shopper's personal data.

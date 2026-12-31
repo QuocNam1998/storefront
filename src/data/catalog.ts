@@ -1,4 +1,5 @@
 import {
+  BadgePercent,
   Candy,
   Cookie,
   CupSoda,
@@ -46,6 +47,8 @@ export interface Product {
   categorySlug: string
   subcategorySlug: string
   description: string
+  origin?: string // where it comes from, set only once entered
+  storage?: string // how to store it, set only once entered
   /** Only the packs for sale, in their order. A product with none isn't in the catalog. */
   packs: Pack[]
   image: string | null
@@ -105,6 +108,19 @@ export function getCategoryBySlug(catalog: Catalog, slug: string): Category | un
 
 export function productsInCategory(catalog: Catalog, categorySlug: string): Product[] {
   return catalog.products.filter((p) => p.categorySlug === categorySlug)
+}
+
+export function navLinks(catalog: Catalog) {
+  return [
+    ...catalog.categories.map((c) => ({
+      to: `/c/${c.slug}`,
+      label: c.name,
+      icon: subcategoryIcon(c.subcategories[0]?.slug),
+      ...categoryLook(c.slug),
+      count: productsInCategory(catalog, c.slug).length,
+    })),
+    { to: '/deals', label: 'Ưu đãi', icon: BadgePercent, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: dealProducts(catalog).length },
+  ]
 }
 
 /** The rest of the subcategory first, then the rest of the category. */

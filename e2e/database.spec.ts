@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { expectAccessibleAtBothWidths } from './accessible'
 import { cartFor, resetDatabase, sql, updatePack, updateProduct } from './db'
-import { answered, fillCheckout, placeOrder } from './shopper'
+import { answered, fillCheckout, placeOrder, productInfo, productInfoRows } from './shopper'
 
 // Every test here changes the database, so each starts from the starting catalog.
 test.beforeEach(resetDatabase)
@@ -165,6 +165,41 @@ test('R27: brand, barcode and attributes change nothing a shopper sees', async (
   await updatePack('nuoc-suoi-tinh-khiet-chai-500ml', { barcode: '8934588012112' })
   await sql`update product_variants set attributes = ${sql.json({ organic: true })} where sku = 'nuoc-suoi-tinh-khiet-chai-500ml'`
   expect(await seen()).toEqual(before)
+})
+
+test.describe('product-details: origin and storage text from the database', () => {
+  test('R1, R4: they show on the next load, and Quy cách follows the chosen pack', async ({ page }) => {
+    await updateProduct('nuoc-suoi-tinh-khiet', { origin: 'Đà Lạt', storage: 'Nơi khô ráo, thoáng mát' })
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    await packChoice(page).getByRole('radio', { name: /Lốc 6 chai/ }).click()
+    await expect.poll(() => productInfoRows(page)).toEqual([
+      ['Xuất xứ', 'Đà Lạt'],
+      ['Quy cách', 'Lốc 6 chai'],
+      ['Bảo quản', 'Nơi khô ráo, thoáng mát'],
+    ])
+    await packChoice(page).getByRole('radio', { name: /Thùng 24 chai/ }).click()
+    await expect.poll(() => productInfoRows(page)).toEqual([
+      ['Xuất xứ', 'Đà Lạt'],
+      ['Quy cách', 'Thùng 24 chai'],
+      ['Bảo quản', 'Nơi khô ráo, thoáng mát'],
+    ])
+  })
+
+  test('R3: an origin with no storage text shows Xuất xứ and Quy cách, and no Bảo quản row', async ({ page }) => {
+    await updateProduct('nuoc-suoi-tinh-khiet', { origin: 'Đà Lạt' })
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    expect(await productInfoRows(page)).toEqual([
+      ['Xuất xứ', 'Đà Lạt'],
+      ['Quy cách', 'Chai 500 ml'],
+    ])
+  })
+
+  test('R5: with all three rows the product page fits and passes the accessibility checks at both widths', async ({ page }) => {
+    await updateProduct('nuoc-ep-cam', { origin: 'Tiền Giang' })
+    await page.goto('/p/nuoc-ep-cam')
+    await expect(productInfo(page).getByRole('row')).toHaveCount(3)
+    await expectAccessibleAtBothWidths(page)
+  })
 })
 
 test.describe('R20–R22: product images from the database', () => {

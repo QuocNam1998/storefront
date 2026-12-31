@@ -3,7 +3,7 @@ import { ProductImage } from '@/components/ProductImage'
 import { QuantityStepper, StockLimitNote } from '@/components/QuantityStepper'
 import { formatPrice, lineLimit } from '@/lib/store'
 import type { CartLine } from '@/lib/carts'
-import { useCart } from '@/store/cart'
+import { useCart } from '@/store/cart-context'
 
 export function CartLineRow({ line, onNavigate }: { line: CartLine; onNavigate?: () => void }) {
   const { setQty, remove } = useCart()

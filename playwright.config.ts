@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
-import { TEST_DATABASE_URL } from './db/db.mjs'
+import { TEST_ADMIN_PASSWORD, TEST_DATABASE_URL } from './db/db.mjs'
 import { CONTROL_PORT, PROXY_PORT } from './e2e/db-proxy.mjs'
+import { PHOTO_PORT } from './e2e/photo-store.mjs'
 
 const isCI = Boolean(process.env.CI)
 
@@ -35,11 +36,23 @@ export default defineConfig({
       reuseExistingServer: !isCI,
     },
     {
+      // Takes the photos the store under test saves, in place of Vercel Blob.
+      command: 'node e2e/photo-store.mjs',
+      url: `http://localhost:${PHOTO_PORT}`,
+      reuseExistingServer: !isCI,
+    },
+    {
       // Test the built store, as Vercel serves it. The development server builds pages while the tests open them,
       // and now and then answers with an error.
       command: 'pnpm build && pnpm start --port 5173',
       url: 'http://localhost:5173',
-      env: { DATABASE_URL: TEST_DATABASE_URL.replace(':5433/', `:${PROXY_PORT}/`) },
+      env: {
+        DATABASE_URL: TEST_DATABASE_URL.replace(':5433/', `:${PROXY_PORT}/`),
+        ADMIN_PASSWORD: TEST_ADMIN_PASSWORD,
+        VERCEL_BLOB_API_URL: `http://localhost:${PHOTO_PORT}`,
+        // Made up: the stand-in takes any token.
+        BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test_token',
+      },
       // In CI, always test a server this run started, never one left over from something else.
       reuseExistingServer: !isCI,
     },

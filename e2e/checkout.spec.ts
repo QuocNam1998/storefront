@@ -51,7 +51,7 @@ test('a shopper orders one product from a tile and one from its product page', a
   await expect(page).toHaveURL(/\/order\/[\w-]{22}$/)
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('Cảm ơn Nguyễn Thị Lan!')
-  await expect(main).toContainText(/Mã đơn hàng THY-\d{6}\./)
+  await expect(main).toContainText(/Mã đơn hàng THY-\d{6} Mới/)
   for (const text of [
     'Giao hàng trong 2 giờ',
     '090 123 4567',

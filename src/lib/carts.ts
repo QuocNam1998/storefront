@@ -1,5 +1,5 @@
 import type { Pack, Product } from '@/data/catalog'
-import { sql, toPack, withTimeout, type PackRow } from '@/lib/db'
+import { forSale, sql, toPack, withTimeout, type PackRow } from '@/lib/db'
 import { MAX_QTY } from '@/lib/store'
 
 /** What a cart line needs of its product: enough to name, link and picture it without the catalog. */
@@ -42,11 +42,15 @@ function toLine(row: CartRow): CartLine {
   return { packId: pack.id, qty: row.qty, product, pack, lineTotal: pack.price * row.qty }
 }
 
-/** The shopper's cart, in the order the lines were added. Lines for packs no longer for sale are dropped for good (R8, R25). */
+/**
+ * The shopper's cart, in the order the lines were added. Lines for packs no longer for sale are left out, and dropped
+ * for good while the store is open (R8, R25). While it's closed nothing in the cart changes (implement-admin-feature R40).
+ */
 export async function readCart(shopperId: string): Promise<CartLine[]> {
   await withTimeout(sql`
-    delete from cart_items c using product_variants v
-    where c.variant_id = v.id and c.shopper_id = ${shopperId} and not (v.is_active and v.sold_by = 'each')`)
+    delete from cart_items c using product_variants v, products p
+    where c.variant_id = v.id and p.id = v.product_id and c.shopper_id = ${shopperId} and not ${forSale()}
+      and (select open from store_state)`)
   const rows = await withTimeout(sql<CartRow[]>`
     select v.id, v.product_id, v.label, v.price, v.deal_price, v.pack_size::float8 as amount, v.pack_unit, v.item_label,
       v.stock, c.qty, p.slug as product_slug, p.name as product_name, p.image_url, sub.slug as subcategory_slug,
@@ -56,7 +60,7 @@ export async function readCart(shopperId: string): Promise<CartLine[]> {
     join products p on p.id = v.product_id
     join categories sub on sub.id = p.category_id
     join categories cat on cat.id = sub.parent_id
-    where c.shopper_id = ${shopperId}
+    where c.shopper_id = ${shopperId} and ${forSale()}
     order by c.added_at, v.id`)
   return rows.map(toLine)
 }
@@ -72,8 +76,9 @@ export async function setLine(shopperId: string, packId: number, qty: number) {
   }
   await withTimeout(sql`
     insert into cart_items (shopper_id, variant_id, qty)
-    select ${shopperId}, id, least(${qty}, ${MAX_QTY}, stock) from product_variants
-    where id = ${packId} and is_active and sold_by = 'each' and stock > 0
+    select ${shopperId}, v.id, least(${qty}, ${MAX_QTY}, v.stock) from product_variants v
+    join products p on p.id = v.product_id
+    where v.id = ${packId} and ${forSale()} and v.stock > 0
     on conflict (shopper_id, variant_id) do update set qty = excluded.qty`)
 }
 
@@ -90,6 +95,6 @@ export async function moveOldCart(shopperId: string, lines: OldCartLine[]) {
       ${lines.map((l) => l.qty)}::int[]) as o(product_id, pack, qty)
     join products p on p.id = o.product_id
     join product_variants v on v.product_id = p.id and v.sku = p.slug || '-' || o.pack
-    where v.is_active and v.sold_by = 'each' and least(o.qty, v.stock) > 0
+    where ${forSale()} and least(o.qty, v.stock) > 0
     on conflict (shopper_id, variant_id) do nothing`)
 }

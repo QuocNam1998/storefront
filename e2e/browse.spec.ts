@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { answered } from './shopper'
+import { answered, productInfo, productInfoRows } from './shopper'
 
 const results = (page: Page) => page.getByRole('region', { name: 'Kết quả' })
 
@@ -189,6 +189,7 @@ test('the desktop product page shows its parts in order', async ({ page, isMobil
     main.getByRole('button', { name: /^Thêm vào giỏ ·/ }),
     main.getByText('Thanh toán khi nhận hàng (COD)'),
     main.getByRole('heading', { name: 'Mô tả sản phẩm' }),
+    main.getByRole('heading', { name: 'Thông tin', exact: true }),
     main.getByRole('heading', { name: 'Có thể bạn cũng thích' }),
   ]
   const tops = []
@@ -246,6 +247,42 @@ test('from 768 px the product page has the site header and no photo buttons', as
   await expect(page.getByRole('button', { name: 'Quay lại' })).toHaveCount(0)
   await page.getByRole('banner').getByRole('button', { name: /^Mở giỏ hàng/ }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+test('product-details R2: Thông tin is a card beside the description on desktop, and a cream box inside the description card on a phone', async ({ page, isMobile }) => {
+  await page.goto('/p/nuoc-ep-cam')
+  const description = await box(page.getByRole('region', { name: 'Mô tả sản phẩm' }))
+  const info = productInfo(page)
+  const infoBox = await box(info)
+  const heading = await box(info.getByRole('heading', { name: 'Thông tin' }))
+  const background = (locator: Locator) => locator.evaluate((e) => getComputedStyle(e).backgroundColor)
+  if (isMobile) {
+    expect(infoBox.y).toBeGreaterThanOrEqual(description.y + description.height)
+    expect(heading.width).toBeLessThanOrEqual(1)
+    // The card around both is white, and the table's box is the cream of the page.
+    expect(await background(info.locator('xpath=..'))).toBe('rgb(255, 255, 255)')
+    expect(await background(info)).toBe(await background(page.locator('body')))
+    return
+  }
+  expect(infoBox.y).toBe(description.y)
+  expect(infoBox.x).toBeGreaterThan(description.x + description.width)
+  expect(heading.width).toBeGreaterThan(1)
+  expect(await background(info)).toBe('rgb(255, 255, 255)')
+})
+
+test('product-details R3: a product with no origin or storage text shows only Quy cách', async ({ page }) => {
+  await page.goto('/p/nuoc-suoi-tinh-khiet')
+  expect(await productInfoRows(page)).toEqual([['Quy cách', 'Chai 500 ml']])
+})
+
+test('product-details R5, R6: Nước ép cam’s storage text is in the table, not its description, and the table has nothing to focus', async ({ page }) => {
+  await page.goto('/p/nuoc-ep-cam')
+  expect(await productInfoRows(page)).toEqual([
+    ['Quy cách', 'Chai 1 L'],
+    ['Bảo quản', 'Bảo quản lạnh'],
+  ])
+  await expect(page.getByRole('region', { name: 'Mô tả sản phẩm' })).not.toContainText('Bảo quản lạnh')
+  await expect(productInfo(page).locator('a, button, input, select, textarea, [tabindex]')).toHaveCount(0)
 })
 
 test('every product page lists the delivery promise, the free-delivery rule and cash on delivery', async ({ page }) => {

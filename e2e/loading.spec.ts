@@ -3,7 +3,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import postgres from 'postgres'
 import { TEST_DATABASE_URL } from '../db/db.mjs'
 import { expectAccessibleAtBothWidths } from './accessible'
-import { cartFor } from './db'
+import { ADMIN_SIZES, signIn } from './admin'
+import { cartFor, sql } from './db'
 import { CONTROL_PORT, PROXY_PORT } from './db-proxy.mjs'
 import { tabTo } from './keyboard'
 
@@ -240,4 +241,67 @@ test('R30, R31, R33: a slow unknown order link shows the order skeleton, then th
   await expect(page.getByRole('main')).toContainText('Đường dẫn này không khớp với đơn hàng nào. Hãy kiểm tra lại đường dẫn.')
   expect(response?.status()).toBe(200)
   await expect(noindex(page).first()).toBeAttached()
+})
+
+test.describe('implement-admin-feature R32: admin pages load as the store’s pages do', () => {
+  const adminNavigation = (page: Page) => page.getByRole('navigation', { name: 'Quản lý' })
+
+  test('a slow database shows the orders skeleton inside the admin frame, then the list', async ({ page, request }) => {
+    await signIn(page, '/admin/orders')
+    await slowDatabase(request, 2000)
+    await page.goto('/admin/orders', { waitUntil: 'commit' })
+    await expect(skeleton(page)).toBeVisible()
+    await expect(adminNavigation(page)).toBeVisible()
+    await expectAccessibleAtBothWidths(page, ADMIN_SIZES)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Đơn hàng', { timeout: 10_000 })
+    await expect(skeleton(page)).toHaveCount(0)
+  })
+
+  test('an unreachable database shows the error page inside the admin frame, and Thử lại loads the orders once it’s back', async ({ page, request }) => {
+    await signIn(page, '/admin/orders')
+    await database('down')
+    const response = await page.goto('/admin/orders')
+    expect(response?.status()).toBeGreaterThanOrEqual(500)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(ERROR)
+    await expect(adminNavigation(page)).toBeVisible()
+    await expect(noindex(page).first()).toBeAttached()
+
+    await databaseBack(request, '/')
+    await page.getByRole('button', { name: 'Thử lại' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Đơn hàng')
+  })
+})
+
+test.describe('implement-admin-feature R15, R16: saving a product with a slow or unreachable database', () => {
+  const name = (page: Page) => page.getByLabel('Tên sản phẩm')
+  const status = (page: Page) => page.getByRole('main').getByRole('status').filter({ hasText: /Đã lưu|Không lưu/ })
+
+  test('a save that can’t reach the database says so, keeps what was typed and changes nothing', async ({ page, request }) => {
+    await signIn(page, '/admin/products/10')
+    const before = await sql`select * from products where id = 10`
+    await database('down')
+    await name(page).fill('Nước khoáng mới')
+    await page.getByRole('button', { name: 'Lưu' }).click()
+    await expect(status(page)).toHaveText('Không lưu được. Vui lòng thử lại.')
+    await expect(name(page)).toHaveValue('Nước khoáng mới')
+    await databaseBack(request, '/')
+    expect(await sql`select * from products where id = 10`).toEqual(before)
+  })
+
+  test('while a save is on its way its button reads Đang lưu…, a second press sends nothing, then it says Đã lưu.', async ({ page, request }) => {
+    await signIn(page, '/admin/products/10')
+    await slowDatabase(request, 500)
+    let saves = 0
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.headers()['next-action']) saves++
+    })
+    const button = page.getByRole('button', { name: /^(Lưu|Đang lưu…)$/ })
+    await button.click()
+    await expect(button).toHaveText('Đang lưu…')
+    // Press it while the save is still on its way: an ordinary click waits until the button can be used again.
+    await button.click({ force: true })
+    await expect(status(page)).toHaveText('Đã lưu.', { timeout: 10_000 })
+    await expect(button).toHaveText('Lưu')
+    expect(saves).toBe(1)
+  })
 })

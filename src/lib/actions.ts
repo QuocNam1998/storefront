@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { moveOldCart, readCart, setLine, type CartLine, type OldCartLine } from '@/lib/carts'
 import { EMPTY, validate, type Form } from '@/lib/checkout'
+import { isStoreOpen } from '@/lib/db'
 import { createOrder, type PlaceResult, type ShownPrice } from '@/lib/orders'
 import { MAX_QTY } from '@/lib/store'
 
@@ -37,18 +38,28 @@ function isOldLine(line: unknown): line is OldCartLine {
   return typeof l?.productId === 'string' && /^p\d{1,9}$/.test(l.productId) && typeof l.packId === 'string' && Number.isInteger(l.qty) && Number(l.qty) >= 1 && Number(l.qty) <= MAX_QTY
 }
 
-/** The shopper's cart. A cart the browser saved before the cart moved to the server is moved first (R9). */
-export async function loadCart(oldCart?: unknown): Promise<CartLine[]> {
-  const old = Array.isArray(oldCart) ? oldCart.filter(isOldLine).slice(0, 100) : []
+/**
+ * The shopper's cart. A cart the browser saved before the cart moved to the server is moved first (R9), but only while
+ * the store is open, and `open` tells the browser whether to keep it (implement-admin-feature R40).
+ */
+export async function loadCart(oldCart?: unknown): Promise<{ lines: CartLine[]; open: boolean }> {
+  const found = Array.isArray(oldCart) ? oldCart.filter(isOldLine).slice(0, 100) : []
+  // Read only when there is an old cart to move, so loading a cart costs no extra read on every page.
+  const open = found.length > 0 ? await isStoreOpen() : true
+  const old = open ? found : []
   const id = old.length > 0 ? await shopperId() : await savedShopperId()
-  if (!id) return []
+  if (!id) return { lines: [], open }
   await moveOldCart(id, old)
-  return readCart(id)
+  return { lines: await readCart(id), open }
 }
 
-/** Sets one line's quantity, 0 taking it out, and returns the whole cart as the server now holds it. */
-export async function changeCart(packId: number, qty: number): Promise<CartLine[]> {
+/**
+ * Sets one line's quantity, 0 taking it out, and returns the whole cart as the server now holds it. While the store is
+ * closed nothing changes and the answer is 'closed' (implement-admin-feature R40).
+ */
+export async function changeCart(packId: number, qty: number): Promise<CartLine[] | 'closed'> {
   if (!Number.isInteger(packId) || !Number.isInteger(qty) || qty < 0 || qty > MAX_QTY) throw new Error('Not a cart change')
+  if (!(await isStoreOpen())) return 'closed'
   const id = await shopperId()
   await setLine(id, packId, qty)
   return readCart(id)
@@ -73,7 +84,8 @@ function isShownPrice(item: unknown): item is ShownPrice {
 
 /**
  * Places the shopper's cart as an order. The form is checked again here, and every price comes from the catalog: the
- * prices checkout showed only tell whether one has changed since (R10, R29).
+ * prices checkout showed only tell whether one has changed since (R10, R29). While the store is closed nothing is saved
+ * and the answer is 'closed' (implement-admin-feature R40).
  */
 export async function placeOrder(form: unknown, shown: unknown): Promise<PlaceResult> {
   const checked = toForm(form)

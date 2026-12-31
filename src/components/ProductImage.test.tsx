@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ProductImage, TRUSTED_IMAGE_HOSTS } from '@/components/ProductImage'
+import { ProductImage } from '@/components/ProductImage'
+import { TRUSTED_IMAGE_HOSTS } from '@/lib/store'
 import { testProduct } from '@/test/catalog'
 
 const chips = testProduct('khoai-tay-chien-vi-tao-bien')
@@ -33,6 +34,11 @@ describe('ProductImage', () => {
     } finally {
       TRUSTED_IMAGE_HOSTS.pop()
     }
+  })
+
+  it('shows a photo just chosen on this page', () => {
+    render(<ProductImage product={{ ...chips, image: 'blob:http://localhost:5173/1' }} />)
+    expect(screen.getByRole('img').getAttribute('src')).toBe('blob:http://localhost:5173/1')
   })
 
   it('never trusts an address that only looks like a path on this site', () => {

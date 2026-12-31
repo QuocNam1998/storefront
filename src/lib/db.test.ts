@@ -1,6 +1,7 @@
 // @vitest-environment node
+import postgres from 'postgres'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { getCatalog, sql } from '@/lib/db'
+import { getCatalog, isStoreOpen, setStoreOpen, sql } from '@/lib/db'
 import { formatPrice, stockLevel } from '@/lib/store'
 
 // Outside a request there's nothing to mark as rendered per request.
@@ -19,6 +20,7 @@ describe('the store tables', () => {
       'product_variants',
       'products',
       'schema_migrations',
+      'store_state',
     ])
   })
 
@@ -77,6 +79,13 @@ describe('the starting catalog (R3)', () => {
     expect(filled).toEqual({ products: 0, packs: 0 })
   })
 
+  it('leaves every origin and storage text empty, except Nước ép cam’s storage, moved out of its description (product-details R4, R6)', async () => {
+    const filled = await sql`select name, description, origin, storage from products where origin <> '' or storage <> ''`
+    expect(filled).toEqual([
+      { name: 'Nước ép cam', description: 'Nước cam ép nguyên chất, không thêm đường.', origin: '', storage: 'Bảo quản lạnh' },
+    ])
+  })
+
   it('orders the packs of Nước suối tinh khiết Chai 500 ml, Lốc 6 chai, Thùng 24 chai (R23)', async () => {
     const packs = await sql`
       select v.label from product_variants v join products p on p.id = v.product_id
@@ -95,7 +104,7 @@ describe('getCatalog', () => {
   // These tests change the starting catalog, so each one puts it back.
   afterEach(async () => {
     await sql`update product_variants set is_active = true, sold_by = 'each', barcode = null, attributes = '{}'`
-    await sql`update products set brand = null, attributes = '{}'`
+    await sql`update products set brand = null, attributes = '{}', origin = '', hidden = false`
   })
 
   it('holds exactly the 24 products of the spec appendix, with their packs, prices, old prices and stock (R3)', async () => {
@@ -153,6 +162,13 @@ describe('getCatalog', () => {
     expect(products.some((p) => p.slug === 'banh-quy-bo')).toBe(false)
   })
 
+  it('leaves out a hidden product and all its packs (implement-admin-feature R18)', async () => {
+    await sql`update products set hidden = true where slug = 'dau-goi'`
+    const { products } = await getCatalog()
+    expect(products).toHaveLength(23)
+    expect(products.some((p) => p.slug === 'dau-goi')).toBe(false)
+  })
+
   it('treats a pack sold by weight as not for sale (R26)', async () => {
     await sql`update product_variants set sold_by = 'weight' where sku = 'nuoc-suoi-tinh-khiet-loc-6-chai'`
     const { products } = await getCatalog()
@@ -164,5 +180,36 @@ describe('getCatalog', () => {
     await sql`update products set brand = 'Lavie', attributes = '{"origin": "Đà Lạt"}' where slug = 'nuoc-suoi-tinh-khiet'`
     await sql`update product_variants set barcode = '8934588012112', attributes = '{"origin": "Đà Lạt"}' where product_id = 9`
     expect(await getCatalog()).toEqual(before)
+  })
+
+  it('reads a product’s origin and storage text, and leaves out the ones not entered (product-details R3, R4)', async () => {
+    await sql`update products set origin = 'Đà Lạt' where slug = 'nuoc-suoi-tinh-khiet'`
+    const { products } = await getCatalog()
+    const water = products.find((p) => p.slug === 'nuoc-suoi-tinh-khiet')
+    const juice = products.find((p) => p.slug === 'nuoc-ep-cam')
+    expect(water?.origin).toBe('Đà Lạt')
+    expect(water).not.toHaveProperty('storage')
+    expect(juice?.storage).toBe('Bảo quản lạnh')
+    expect(juice).not.toHaveProperty('origin')
+  })
+})
+
+describe('the store’s open state (implement-admin-feature R39)', () => {
+  afterEach(() => setStoreOpen(true))
+
+  it('starts open, and stays as it was last set, for every connection to the database', async () => {
+    expect(await isStoreOpen()).toBe(true)
+    expect(await setStoreOpen(false)).toBe(false)
+    const another = postgres(process.env.DATABASE_URL, { onnotice: false, max: 1 })
+    const [row] = await another<{ open: boolean }[]>`select open from store_state`
+    await another.end()
+    expect(row.open).toBe(false)
+    expect(await isStoreOpen()).toBe(false)
+    expect(await setStoreOpen(true)).toBe(true)
+  })
+
+  it('holds exactly one row', async () => {
+    await expect(sql`insert into store_state (id, open) values (true, false)`).rejects.toMatchObject({ code: '23505' })
+    await expect(sql`insert into store_state (id, open) values (false, false)`).rejects.toMatchObject({ code: '23514' })
   })
 })
