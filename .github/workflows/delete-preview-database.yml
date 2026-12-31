@@ -1,0 +1,19 @@
+name: Delete preview database
+
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  delete:
+    # develop's preview outlives its release PRs, and PRs from forks can't read the key.
+    if: github.head_ref != 'develop' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # Neon's free plan holds 10 databases and keeps a preview's after its PR closes. Once they're used up, every new preview fails.
+      - run: npx --yes neonctl@2 branches delete "preview/$BRANCH" --project-id "$PROJECT_ID"
+        env:
+          BRANCH: ${{ github.head_ref }}
+          PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
