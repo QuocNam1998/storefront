@@ -54,6 +54,7 @@ The browser keeps nothing but the shopper's cookie, and on the admin pages the a
 - oxlint for linting, pnpm for packages
 - Vitest with jsdom and Testing Library for unit and component tests (configured in `vitest.config.ts`, which uses Vite for tests only), Playwright (Chromium, desktop and Pixel 7 sizes) for browser tests, and axe-core in the browser tests for accessibility checks ([decision 0005](decisions/0005-axe-for-accessibility-checks.md))
 - GitHub Actions CI (`.github/workflows/ci.yml`): lint, build, unit tests and browser tests on every push and pull request, against its own Postgres
+- A second workflow (`.github/workflows/delete-preview-database.yml`) deletes a pull request's preview database on Neon when the pull request closes, because the free plan holds only 10. It needs the `NEON_API_KEY` secret and the `NEON_PROJECT_ID` variable on GitHub
 - Claude Code MCP servers in `.mcp.json`: shadcn (components) and playwright (driving the browser)
 
 ## Conventions
