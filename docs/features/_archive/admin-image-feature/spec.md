@@ -6,7 +6,7 @@
 
 Shoppers can't see what they're buying. Every product shows a square in its category's color with a generic icon, so two snacks or two bottles of water look the same until the shopper reads the text. They can't check the brand, the packaging or the kind of product against what they want.
 
-The store can already show a photo for each product ([integrate-real-service](../_archive/integrate-real-service/spec.md) R20 to R22), but Thy has no way to give it one. [implement-admin-feature](../_archive/implement-admin-feature/spec.md) left photos for a later feature, which is this one. Thy runs the shop alone, from a phone at the counter and from a computer, so adding a photo has to work on both.
+The store can already show a photo for each product ([integrate-real-service](../integrate-real-service/spec.md) R20 to R22), but Thy has no way to give it one. [implement-admin-feature](../implement-admin-feature/spec.md) left photos for a later feature, which is this one. Thy runs the shop alone, from a phone at the counter and from a computer, so adding a photo has to work on both.
 
 ## Goals
 
@@ -90,4 +90,4 @@ None. Resolved 2026-12-27 with David:
 - **File types and limit (R5):** JPEG, PNG and WebP, up to 10 MB. HEIC, the iPhone camera's own format, isn't on the list. The plan covers what an iPhone sends.
 - **Size shoppers receive (R12):** at most 300 KB per photo, with the location removed.
 - **Wording:** the Vietnamese labels and messages in R1 to R5, as written.
-- **Where photos are stored:** [decision 0015](../../decisions/0015-product-photos-on-vercel-blob.md).
+- **Where photos are stored:** [decision 0015](../../../decisions/0015-product-photos-on-vercel-blob.md).

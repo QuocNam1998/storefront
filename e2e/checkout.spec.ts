@@ -68,6 +68,24 @@ test('a shopper orders one product from a tile and one from its product page', a
   await expect(page.getByRole('button', { name: 'Mở giỏ hàng, 0 món' })).toBeVisible()
 })
 
+test('26-cart-load-taken-for-add R1: waiting for an added product waits for the add, even when the page loads its cart later', async ({ page }) => {
+  // Hold back the page's first request, which loads the cart, until add has been pressed.
+  await page.addInitScript(() => {
+    const send = window.fetch
+    const pressed = new Promise((resolve) => window.addEventListener('add-pressed', resolve, { once: true }))
+    window.fetch = async (...request) => {
+      if (new Headers(request[1]?.headers).has('next-action')) await pressed
+      return send(...request)
+    }
+  })
+  await page.goto('/c/do-an-vat')
+  const added = answered(page)
+  await page.getByRole('article').filter({ hasText: 'Bánh quy bơ' }).getByRole('button', { name: /^Thêm/ }).click()
+  await page.evaluate(() => window.dispatchEvent(new Event('add-pressed')))
+  // An add sends the pack and how many of it.
+  expect((await added)?.request().postData()).toMatch(/^\[\d+,1\]$/)
+})
+
 test('delivery is free from 300.000 ₫ and the total adds up', async ({ page }) => {
   await seedCart(page, [{ sku: 'gao-st25-tui-5kg', qty: 2 }])
   const summary = page.getByRole('complementary', { name: 'Tóm tắt đơn hàng' })
