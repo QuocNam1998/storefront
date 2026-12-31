@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-31
+
+### Added
+
+- A pull request's preview database on Neon is deleted when the pull request closes, so previews no longer use up the free plan's 10 database branches and fail to deploy.
+
+### Fixed
+
+- A browser test that failed at random, because it sometimes took the page's own cart load for the add it was waiting for.
+
+## [0.5.0] - 2026-12-28
+
+### Added
+
+- Product photos in the admin product form: adding, replacing and removing one. JPEG, PNG and WebP up to 10 MB are accepted, and an iPhone's HEIC photos work too. The form shows the photo cropped to a square, as shoppers will see it, and nothing changes in the store until `Lưu`. If the photo can't be stored, nothing else is saved either.
+- Shoppers get each photo upright, at most 1000 px wide and 300 KB, with no location in it. Photos are kept in Vercel Blob.
+- A button on the admin sign-in page that shows or hides the password.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added
@@ -16,12 +34,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Categories: the store categories and their subcategories with product counts, adding and editing them, their order, and deleting one with no subcategories and no products, after asking.
 - Closing the store while it's updated. Every store page then says `Cửa hàng đang cập nhật, tạm thời chưa nhận đơn.` and still shows the catalog. A cart change or an order is refused, and shows a maintenance page whose `Tải lại` comes back to the same address. The admin pages keep working, and reopening ends it.
 - The order confirmation shows the order's status.
+- The product page shows where a product comes from (`Xuất xứ`), the chosen pack (`Quy cách`) and how to store it (`Bảo quản`). A row with no text is left out.
 
 ### Changed
 
 - The 2-hour delivery promise on the order confirmation shows only while the order is `Mới` or `Đã xác nhận`.
 - A hidden product, or a pack no longer for sale, leaves the store and carts on the next load, but stays in past orders.
 - Every order placed before this version is `Mới`.
+
+### Fixed
+
+- Hovering − or + on a quantity stepper no longer covers its border and rounded corners.
 
 ## [0.3.0] - 2026-11-30
 
