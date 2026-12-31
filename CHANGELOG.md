@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-31
+
+### Added
+
+- A pull request's preview database on Neon is deleted when the pull request closes, so previews no longer use up the free plan's 10 database branches and fail to deploy.
+
+### Fixed
+
+- A browser test that failed at random, because it sometimes took the page's own cart load for the add it was waiting for.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added
