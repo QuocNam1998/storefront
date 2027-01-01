@@ -4,7 +4,7 @@ Spec: [spec.md](spec.md)
 
 ## Approach
 
-**The title.** In `AdminChrome`, `Quản lý cửa hàng` becomes a `Link` to `/`. The store has its own root layout ([decision 0013](../../decisions/0013-store-and-admin-layouts.md)), so Next.js loads the page afresh.
+**The title.** In `AdminChrome`, `Quản lý cửa hàng` becomes a `Link` to `/`. The store has its own root layout ([decision 0013](../../../decisions/0013-store-and-admin-layouts.md)), so Next.js loads the page afresh.
 
 **The notice.** One new component, `UnsavedNotice`, which the product and pack forms render with a single prop, `unsaved`. While that's true, it does two things:
 
