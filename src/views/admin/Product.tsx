@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRef, useState, useTransition, type FormEvent } from 'react'
 import { MoveButtons, SaveRow } from '@/components/admin/AdminControls'
 import { PhotoField, type PhotoChoice } from '@/components/admin/PhotoField'
+import { UnsavedNotice } from '@/components/admin/UnsavedNotice'
 import { useSave } from '@/components/admin/useSave'
 import { ErrorText, Field } from '@/components/FormField'
 import { Badge } from '@/components/ui/badge'
@@ -14,7 +15,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { Textarea } from '@/components/ui/textarea'
 import type { Category } from '@/data/catalog'
 import { hideProduct, movePack, saveProductForm } from '@/lib/admin-actions'
-import { SAVE_FAILED, slugify, type ProductField, type ProductForm } from '@/lib/admin-forms'
+import { isChanged, SAVE_FAILED, slugify, type ProductField, type ProductForm } from '@/lib/admin-forms'
 import type { AdminPack } from '@/lib/products'
 import { formatPrice } from '@/lib/store'
 
@@ -158,6 +159,7 @@ export function AdminProduct({ product, categories, packs }: Props) {
   const [id, setId] = useState(product.id)
   const [title, setTitle] = useState(product.id === null ? 'Thêm sản phẩm' : product.form.name)
   const [form, setForm] = useState(product.form)
+  const [savedForm, setSavedForm] = useState(product.form)
   // The photo the store has now, and what the next save does with it (admin-image-feature R3, R4).
   const [savedImage, setSavedImage] = useState(product.image)
   const [photo, setPhoto] = useState<PhotoChoice>({ send: 'keep', image: product.image })
@@ -177,6 +179,7 @@ export function AdminProduct({ product, categories, packs }: Props) {
     save(
       () => saveProductForm(id, form, photo.send),
       (saved) => {
+        setSavedForm(form)
         setSavedImage(photo.image)
         // A photo chosen or removed while the save was on its way still waits for the next save.
         setPhoto((now) => (now === photo ? { send: 'keep', image: photo.image } : now))
@@ -232,6 +235,7 @@ export function AdminProduct({ product, categories, packs }: Props) {
 
         {id !== null && <Packs productId={id} packs={packs} />}
       </div>
+      <UnsavedNotice unsaved={isChanged(form, savedForm) || photo.image !== savedImage} />
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkCategory, checkPack, checkProduct, parseSize, parseWhole, slugify, slugProblem, type PackForm, type ProductForm } from '@/lib/admin-forms'
+import { checkCategory, checkPack, checkProduct, isChanged, parseSize, parseWhole, slugify, slugProblem, type PackForm, type ProductForm } from '@/lib/admin-forms'
 
 describe('slugify (implement-admin-feature R8)', () => {
   it('writes a name in lowercase without accents, with a dash for each run of spaces and punctuation', () => {
@@ -105,5 +105,15 @@ describe('checkCategory (implement-admin-feature R21)', () => {
       name: 'Vui lòng nhập tên danh mục.',
       slug: 'Đường dẫn chỉ gồm chữ thường a–z, số và dấu gạch ngang giữa chúng.',
     })
+  })
+})
+
+describe('isChanged (unsaved-product-notice R2)', () => {
+  const saved = { label: 'Chai 500 ml', forSale: true }
+
+  it('sees any field that differs from the last save, and none once it is put back', () => {
+    expect(isChanged({ ...saved, label: 'Chai' }, saved)).toBe(true)
+    expect(isChanged({ ...saved, forSale: false }, saved)).toBe(true)
+    expect(isChanged({ ...saved }, saved)).toBe(false)
   })
 })

@@ -1,13 +1,18 @@
 import type { Unit } from '@/data/catalog'
 import { fold } from '@/lib/search'
 
-// The admin forms' rules. Only the server runs the checks, so they can't be skipped. The browser uses only slugify, the units and the failure message.
+// The admin forms' rules. Only the server runs the checks, so they can't be skipped. The browser uses only slugify, isChanged, the units and the failure message.
 
 /** Each field at fault with what's wrong, in the order the fields appear on the page. */
 export type Errors<F extends string> = Partial<Record<F, string>>
 
 /** A save that was refused, with each field's reason, or the saved row's id. */
 export type SaveResult<F extends string> = { errors: Errors<F> } | { id: number }
+
+/** Whether a form holds anything its last save didn't, or for a new row, anything it didn't start with (unsaved-product-notice R2). */
+export function isChanged<T extends object>(form: T, saved: T): boolean {
+  return (Object.keys(form) as (keyof T)[]).some((field) => form[field] !== saved[field])
+}
 
 /** What an admin page says when a change couldn't reach the server or the server failed (R15). */
 export const SAVE_FAILED = 'Không lưu được. Vui lòng thử lại.'
