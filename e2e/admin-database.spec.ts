@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { TEST_ADMIN_PASSWORD } from '../db/db.mjs'
 import { expectAccessibleAtBothWidths } from './accessible'
-import { ADMIN_SIZES, choosePhoto, photoSection, servePhotos, sharp, signIn } from './admin'
+import { ADMIN_SIZES, choosePhoto, photoSection, servePhotos, sharp, signIn, storeLink, unsavedNotice } from './admin'
 import { cartFor, resetDatabase, sql, updatePack, updateProduct } from './db'
 import { PHOTO_PORT } from './photo-store.mjs'
 import { ORDER, seedOrder } from './seed'
@@ -361,6 +361,42 @@ test.describe('R4, R6, R7, R8, R9, R13, R15, R17, R18: products', () => {
     await expect(page.getByRole('main').getByRole('listitem').getByRole('link').first()).toHaveText('Nước mắm')
     await page.goto('/c/nhu-yeu-pham')
     await expect(page.getByRole('region', { name: 'Kết quả' }).getByRole('heading', { level: 3 }).first()).toHaveText('Nước mắm')
+  })
+
+  test('unsaved-product-notice R2: a refused save and typing during a slow save still ask, and a save that worked doesn’t', async ({ page }) => {
+    const stay = async () => {
+      await storeLink(page).click()
+      await unsavedNotice(page).getByRole('button', { name: 'Ở lại' }).click()
+      await expect(unsavedNotice(page)).toHaveCount(0)
+    }
+    await signIn(page, '/admin/products/9')
+    await field(page, 'Tên sản phẩm').fill('Nước suối')
+    await field(page, 'Đường dẫn').fill('')
+    await save(page).click()
+    await expect(field(page, 'Đường dẫn')).toHaveAccessibleDescription('Vui lòng nhập đường dẫn.')
+    await stay()
+
+    // Hold the save until more has been typed.
+    let release = () => {}
+    const typed = new Promise<void>((done) => (release = done))
+    await page.route('**/admin/products/9', async (route) => {
+      if (route.request().method() === 'POST') await typed
+      await route.continue()
+    })
+    await field(page, 'Đường dẫn').fill('nuoc-suoi-tinh-khiet')
+    await save(page).click()
+    await expect(page.getByRole('button', { name: 'Đang lưu…' })).toBeVisible()
+    await field(page, 'Thương hiệu (không bắt buộc)').fill('Thy')
+    release()
+    await expect(saved(page)).toHaveText('Đã lưu.')
+    await stay()
+
+    await save(page).click()
+    await expect.poll(async () => (await sql`select brand from products where id = 9`)[0].brand).toBe('Thy')
+    await expect(saved(page)).toHaveText('Đã lưu.')
+    await storeLink(page).click()
+    await expect(page).toHaveURL('/')
+    expect((await sql`select name from products where id = 9`)[0].name).toBe('Nước suối')
   })
 
   test('R4: a save after the sign-in has ended goes to the sign-in page and leaves the product alone', async ({ page }) => {

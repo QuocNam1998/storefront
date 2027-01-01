@@ -22,9 +22,6 @@ export function amountToFreeDelivery(subtotal: number): number {
 
 export type StockLevel = 'in' | 'low' | 'out'
 
-// The most of one pack a cart line can hold.
-export const MAX_QTY = 99
-
 /** A pack with this many or fewer left is low on stock. */
 export const LOW_STOCK_LIMIT = 10
 
@@ -38,11 +35,6 @@ export const STOCK_LIMIT_TEXT = 'Đã đạt số lượng còn trong kho'
  * and is never requested. The one here is the store's own Vercel Blob store, where product photos are kept (decision 0015).
  */
 export const TRUSTED_IMAGE_HOSTS: string[] = ['onvutemzyeird21t.public.blob.vercel-storage.com']
-
-/** The most a cart line can hold of a pack: what is left of it, and never more than 99 (R6). */
-export function lineLimit(stock: number): number {
-  return Math.min(stock, MAX_QTY)
-}
 
 export function stockLevel(stock: number): StockLevel {
   if (stock <= 0) return 'out'

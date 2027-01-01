@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { cartFor } from './db'
+import { tabTo } from './keyboard'
 import { answered, productInfo, productInfoRows } from './shopper'
 
 const results = (page: Page) => page.getByRole('region', { name: 'Kết quả' })
@@ -523,4 +525,123 @@ test('hovering − or + on a quantity stepper leaves its border and corners whol
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/p/nuoc-suoi-tinh-khiet')
   await expectHoverInsideBorder(page, page.getByRole('group', { name: 'Số lượng' }), 'phone bottom bar')
+})
+
+test.describe('type-quantity: a quantity can be typed into every stepper', () => {
+  const NAME = 'Nước suối tinh khiết'
+  const SKU = 'nuoc-suoi-tinh-khiet-chai-500ml'
+  const cartCount = (page: Page, count: number) => page.getByRole('button', { name: `Mở giỏ hàng, ${count} món` })
+  const quantity = (page: Page) => page.getByRole('main').getByRole('textbox', { name: 'Số lượng', exact: true })
+
+  /** Types 23 over the field's number the way a shopper does, then presses +, which must add to the typed number. */
+  async function typeThenAddOne(page: Page, stepper: Locator) {
+    const field = stepper.getByRole('textbox')
+    await field.click()
+    await page.keyboard.type('23')
+    await expect(field).toHaveValue('23')
+    await page.keyboard.press('Enter')
+    await expect(field).toBeFocused()
+    await stepper.getByRole('button', { name: 'Tăng số lượng' }).click()
+    await expect(field).toHaveValue('24')
+    await field.click()
+    await page.keyboard.type('30')
+    await stepper.getByRole('button', { name: 'Tăng số lượng' }).click()
+    await expect(field).toHaveValue('31')
+  }
+
+  const CART_PLACES: [string, string, (page: Page) => Locator][] = [
+    ['a tile', '/c/nuoc-uong', (page) => page.getByRole('article').filter({ hasText: NAME })],
+    ['the cart page', '/cart', (page) => page.getByRole('main')],
+    ['the cart panel', '/c/nuoc-uong', (page) => page.getByRole('complementary', { name: 'Giỏ hàng' })],
+    ['the cart drawer', '/', (page) => page.getByRole('dialog')],
+  ]
+  for (const [name, path, place] of CART_PLACES) {
+    test(`R1, R2, R3: typing replaces the number on ${name}, and + then adds one`, async ({ page, isMobile }) => {
+      test.skip(isMobile && name === 'the cart panel', 'The cart panel is for desktop widths')
+      await cartFor(page.context(), [{ sku: SKU, qty: 1 }])
+      await page.goto(path)
+      await expect(cartCount(page, 1)).toBeAttached()
+      if (name === 'the cart drawer') await cartCount(page, 1).click()
+      await typeThenAddOne(page, place(page).getByRole('group'))
+    })
+  }
+
+  test('R1, R2, R3: typing replaces the number on the product page, and + then adds one', async ({ page }) => {
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    await typeThenAddOne(page, page.getByRole('main').getByRole('group', { name: 'Số lượng', exact: true }))
+  })
+
+  test('R2: phones get the number keypad and no zoom, and letters and signs add nothing', async ({ page, isMobile }) => {
+    await cartFor(page.context(), [{ sku: SKU, qty: 1 }])
+    for (const path of ['/c/nuoc-uong', '/cart', '/p/nuoc-suoi-tinh-khiet']) {
+      await page.goto(path)
+      const field = page.getByRole('main').getByRole('textbox', { name: /^Số lượng/ }).first()
+      await expect(field).toHaveAttribute('inputmode', 'numeric')
+      // iPhones zoom in on a field whose text is smaller than 16 px.
+      if (isMobile) expect(await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), path).toBeGreaterThanOrEqual(16)
+    }
+    await quantity(page).click()
+    await page.keyboard.type('2a-,3')
+    await expect(quantity(page)).toHaveValue('23')
+  })
+
+  test('R3: the cart changes once, on Enter or on Tab, and the product page’s price follows', async ({ page }) => {
+    await cartFor(page.context(), [{ sku: SKU, qty: 1 }])
+    await page.goto('/cart')
+    await expect(cartCount(page, 1)).toBeAttached()
+    let changes = 0
+    page.on('request', (r) => r.headers()['next-action'] && changes++)
+    const field = page.getByRole('main').getByRole('textbox')
+    await field.click()
+    await page.keyboard.type('23')
+    await expect(cartCount(page, 1)).toBeAttached()
+    expect(changes).toBe(0)
+    await page.keyboard.press('Enter')
+    await expect(cartCount(page, 23)).toBeAttached()
+    await field.click()
+    await page.keyboard.type('12')
+    await page.keyboard.press('Tab')
+    await expect(cartCount(page, 12)).toBeAttached()
+    expect(changes).toBe(2)
+
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    await quantity(page).click()
+    await page.keyboard.type('23')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: /^Thêm vào giỏ · 115\.000/ })).toBeVisible()
+  })
+
+  for (const button of [/^Thêm vào giỏ/, 'Mua ngay']) {
+    test(`R4: ${button} takes a number typed just before`, async ({ page }) => {
+      await page.goto('/p/nuoc-suoi-tinh-khiet')
+      await expect(cartCount(page, 0)).toBeAttached()
+      await quantity(page).click()
+      await page.keyboard.type('23')
+      await page.getByRole('button', { name: button }).click()
+      if (button === 'Mua ngay') await expect(page).toHaveURL(/\/checkout$/)
+      else await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('23')
+      // The header is out of reach behind the open drawer, so its button is found by its label.
+      await expect(page.getByLabel('Mở giỏ hàng, 23 món').first()).toBeAttached()
+    })
+  }
+
+  test('R8: Tab goes −, field, + with a ring on each, and Escape closes the drawer and drops what was typed', async ({ page }) => {
+    await cartFor(page.context(), [{ sku: SKU, qty: 2 }])
+    await page.goto('/')
+    await cartCount(page, 2).click()
+    const stepper = page.getByRole('dialog').getByRole('group')
+    await tabTo(page, stepper.getByRole('button', { name: 'Giảm số lượng' }))
+    for (const next of [stepper.getByRole('textbox'), stepper.getByRole('button', { name: 'Tăng số lượng' })]) {
+      await page.keyboard.press('Tab')
+      await expect(next).toBeFocused()
+      await expect(next).toHaveCSS('outline-style', 'solid')
+    }
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.type('23')
+    await expect(stepper.getByRole('textbox')).toHaveValue('23')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await cartCount(page, 2).click()
+    await expect(stepper.getByRole('textbox')).toHaveValue('2')
+  })
 })

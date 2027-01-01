@@ -1,20 +1,66 @@
 import { Minus, Plus } from 'lucide-react'
-import { MAX_QTY, STOCK_LIMIT_TEXT } from '@/lib/store'
+import { useState, type KeyboardEvent } from 'react'
+import { STOCK_LIMIT_TEXT } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 interface Props {
   value: number
   onChange: (qty: number) => void
   min?: number
-  /** The highest it can go: 99, or less when the pack has less left (R6). */
-  max?: number
+  /** The highest it can go: what the pack has left. */
+  max: number
   label: string
   size?: 'sm' | 'lg'
   /** Full width and green, reading "N trong giỏ": the control a product tile turns into. */
   filled?: boolean
 }
 
-export function QuantityStepper({ value, onChange, min = 1, max = MAX_QTY, label, size = 'sm', filled = false }: Props) {
+/** The number between − and +, which the shopper can type over (type-quantity). */
+function QuantityField({ value, onChange, min, label, size, filled }: Required<Omit<Props, 'max'>>) {
+  // What the shopper is typing, until they press Enter or leave the field. null when they aren't typing.
+  const [draft, setDraft] = useState<string | null>(null)
+  const text = draft ?? String(value)
+  // A number above max goes to onChange as typed: the cart and the product page both lower it to what's in stock.
+  const commit = () => {
+    setDraft(null)
+    const typed = Number(draft)
+    if (draft && typed >= min && typed !== value) onChange(typed)
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Enter') commit()
+    if (e.key === 'Escape') setDraft(null)
+  }
+  // A label, so pressing anywhere between the buttons enters the field. Phones show 16 px, or iPhones zoom in on it.
+  return (
+    <label className={cn('relative cursor-text text-center font-semibold whitespace-nowrap tabular-nums', size === 'sm' && 'text-base md:text-sm', filled && 'flex-1')}>
+      {/* Screen readers don't announce a field's new value on their own. */}
+      <span className="sr-only" aria-live="polite">
+        {value}
+      </span>
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        aria-label={label}
+        value={text}
+        onChange={(e) => /^\d*$/.test(e.target.value) && setDraft(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        onClick={(e) => e.currentTarget.select()}
+        onBlur={commit}
+        onKeyDown={onKeyDown}
+        style={{ width: `${Math.min(5, Math.max(1, text.length))}ch` }}
+        className={cn(
+          'box-content rounded-sm text-center',
+          filled && '-mx-1 px-1 focus:bg-surface focus:text-sea focus-visible:-outline-offset-2',
+          !filled && (size === 'lg' ? 'min-w-8' : 'min-w-6'),
+        )}
+      />
+      {filled && <span className="hidden md:inline"> trong giỏ</span>}
+    </label>
+  )
+}
+
+export function QuantityStepper({ value, onChange, min = 1, max, label, size = 'sm', filled = false }: Props) {
   // Hover fades the button rather than filling it: the buttons reach over the stepper's border, so a fill would hide it.
   const btn = cn(
     'grid place-items-center transition-opacity hover:opacity-70 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:opacity-40',
@@ -37,10 +83,7 @@ export function QuantityStepper({ value, onChange, min = 1, max = MAX_QTY, label
       <button type="button" className={btn} onClick={() => canLess && onChange(value - 1)} aria-disabled={!canLess} aria-label="Giảm số lượng">
         <Minus className="size-4" />
       </button>
-      <span className={cn('text-center font-semibold tabular-nums', size === 'lg' ? 'w-8' : 'min-w-6 text-sm')} aria-live="polite">
-        {value}
-        {filled && <span className="hidden md:inline"> trong giỏ</span>}
-      </span>
+      <QuantityField value={value} onChange={onChange} min={min} label={label} size={size} filled={filled} />
       <button type="button" className={btn} onClick={() => canMore && onChange(value + 1)} aria-disabled={!canMore} aria-label="Tăng số lượng">
         <Plus className="size-4" />
       </button>

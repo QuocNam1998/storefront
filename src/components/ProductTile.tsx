@@ -6,7 +6,7 @@ import { ProductImage } from '@/components/ProductImage'
 import { QuantityStepper, StockLimitNote } from '@/components/QuantityStepper'
 import { Button } from '@/components/ui/button'
 import type { Product } from '@/data/catalog'
-import { formatPrice, formatUnitPrice, lineLimit, STOCK_TEXT, stockLevel } from '@/lib/store'
+import { formatPrice, formatUnitPrice, STOCK_TEXT, stockLevel } from '@/lib/store'
 import { useCart } from '@/store/cart-context'
 
 /** Shows the product's first pack, and adds it straight from the tile. */
@@ -34,7 +34,7 @@ export function ProductTile({ product }: { product: Product }) {
 
   return (
     // Keeps the hidden "old price" label inside the tile, or a sideways row of tiles makes the whole page scroll on phones.
-    <article className="relative flex flex-col rounded-2xl border border-line bg-surface p-3">
+    <article className="relative flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-3">
       <Link href={`/p/${product.slug}`} className="group block rounded-md">
         <div className="relative">
           <ProductImage product={product} />
@@ -55,6 +55,8 @@ export function ProductTile({ product }: { product: Product }) {
         onBlur={(e) => {
           // A button taken off the page leaves nothing focused. Moving to another control names where focus went.
           if (e.relatedTarget) wasOnControl.current = false
+          // A 0 typed just before moving there must not pull focus back to this tile (type-quantity R6).
+          if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) refocus.current = false
         }}
         className="mt-auto pt-3"
       >
@@ -62,7 +64,7 @@ export function ProductTile({ product }: { product: Product }) {
           <QuantityStepper
             value={qty}
             min={0}
-            max={lineLimit(pack.stock)}
+            max={pack.stock}
             onChange={(q) => {
               refocus.current = q === 0
               setQty(pack.id, q)

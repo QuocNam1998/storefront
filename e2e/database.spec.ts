@@ -439,7 +439,7 @@ test.describe('R6: a cart line never holds more than the pack has', () => {
     await expect(page.getByRole('main').getByRole('button', { name: /Thêm vào giỏ · 10\.000/ })).toBeEnabled()
   })
 
-  test('the cart drawer, panel and page say so too, and a line still stops at 99 with plenty left', async ({ page }) => {
+  test('the cart drawer, panel and page say so too, and a line goes past 99 with plenty left (type-quantity R11)', async ({ page }) => {
     await updatePack('nuoc-suoi-tinh-khiet-chai-500ml', { stock: 2 })
     await updatePack('banh-quy-bo-hop-454g', { stock: 500 })
     await cartFor(page.context(), [
@@ -461,9 +461,164 @@ test.describe('R6: a cart line never holds more than the pack has', () => {
     await expect(main.getByRole('group', { name: `Số lượng ${NAME}` }).getByRole('button', { name: 'Tăng số lượng' })).toBeDisabled()
     const biscuits = main.getByRole('group', { name: 'Số lượng Bánh quy bơ' })
     await biscuits.getByRole('button', { name: 'Tăng số lượng' }).click()
-    await expect(biscuits).toContainText('99')
-    await expect(biscuits.getByRole('button', { name: 'Tăng số lượng' })).toBeDisabled()
+    await biscuits.getByRole('button', { name: 'Tăng số lượng' }).click()
+    await expect(biscuits).toContainText('100')
+    await expect(biscuits.getByRole('button', { name: 'Tăng số lượng' })).toBeEnabled()
     await expect(main.getByText(LIMIT)).toHaveCount(1)
+  })
+})
+
+test.describe('type-quantity: typed quantities and the stock left', () => {
+  const NAME = 'Nước suối tinh khiết'
+  const SKU = 'nuoc-suoi-tinh-khiet-chai-500ml'
+  const LIMIT = 'Đã đạt số lượng còn trong kho'
+  const details = (page: Page) => page.getByRole('main').locator('div').filter({ has: page.getByRole('heading', { level: 1 }) }).last()
+  const line = (page: Page) => page.getByRole('main').getByRole('listitem')
+  const places: [string, string, (page: Page) => Locator][] = [
+    ['cart line', '/cart', line],
+    ['tile', '/c/nuoc-uong', (page) => tile(page, NAME)],
+  ]
+
+  async function typeInto(page: Page, place: Locator, text: string) {
+    await place.getByRole('textbox').click()
+    await page.keyboard.type(text)
+  }
+
+  for (const [name, path, place] of places) {
+    test(`R5: on a ${name}, a number above stock drops to it and says so, and − then takes one off`, async ({ page }) => {
+      await updatePack(SKU, { stock: 5 })
+      await cartFor(page.context(), [{ sku: SKU, qty: 1 }])
+      await page.goto(path)
+      const field = place(page).getByRole('textbox')
+      await expect(field).toHaveValue('1')
+      await typeInto(page, place(page), '20')
+      await page.keyboard.press('Enter')
+      await expect(field).toHaveValue('5')
+      await expect(place(page).getByText(LIMIT)).toBeVisible()
+      await place(page).getByRole('button', { name: 'Giảm số lượng' }).click()
+      await expect(field).toHaveValue('4')
+      await expect(place(page).getByText(LIMIT)).toHaveCount(0)
+      await typeInto(page, place(page), '20')
+      await place(page).getByRole('button', { name: 'Giảm số lượng' }).click()
+      await expect(field).toHaveValue('4')
+    })
+
+    test(`R5: on a ${name} of 8 with 5 left, − goes to 5 with the message, then to 4 without it`, async ({ page }) => {
+      await updatePack(SKU, { stock: 5 })
+      await cartFor(page.context(), [{ sku: SKU, qty: 8 }])
+      await page.goto(path)
+      const field = place(page).getByRole('textbox')
+      await expect(field).toHaveValue('8')
+      const less = place(page).getByRole('button', { name: 'Giảm số lượng' })
+      await less.click()
+      await expect(field).toHaveValue('5')
+      await expect(place(page).getByText(LIMIT)).toBeVisible()
+      await less.click()
+      await expect(field).toHaveValue('4')
+      await expect(place(page).getByText(LIMIT)).toHaveCount(0)
+    })
+  }
+
+  test('R5: the product page lowers a typed number to what the cart can still take, and says so', async ({ page }) => {
+    await updatePack(SKU, { stock: 5 })
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    const field = details(page).getByRole('textbox')
+    await typeInto(page, details(page), '20')
+    await page.keyboard.press('Enter')
+    await expect(field).toHaveValue('5')
+    await expect(details(page).getByText(LIMIT)).toBeVisible()
+    await details(page).getByRole('button', { name: 'Giảm số lượng' }).click()
+    await expect(field).toHaveValue('4')
+    await expect(details(page).getByText(LIMIT)).toHaveCount(0)
+    await typeInto(page, details(page), '20')
+    await details(page).getByRole('button', { name: 'Giảm số lượng' }).click()
+    await expect(field).toHaveValue('4')
+
+    await cartFor(page.context(), [{ sku: SKU, qty: 3 }])
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    await expect(page.getByRole('banner').getByRole('button', { name: /Mở giỏ hàng, 3 món/ })).toBeVisible()
+    await typeInto(page, details(page), '20')
+    await page.keyboard.press('Enter')
+    await expect(field).toHaveValue('2')
+    await expect(details(page).getByText(LIMIT)).toBeVisible()
+    // On a phone the stepper is fixed to the bottom of the screen, and the message goes with it, clear of the footer.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(details(page).getByText(LIMIT)).toBeInViewport()
+    const [footer, bar] = [await page.getByRole('contentinfo').boundingBox(), await page.locator('[data-bottom-bar]').boundingBox()]
+    expect(footer && bar && footer.y + footer.height <= bar.y + 1).toBe(true)
+    // The count is the store's stock, whatever the cart holds (R10).
+    await expect(details(page).getByText('Sắp hết hàng · Còn 5 trong kho', { exact: true })).toBeVisible()
+  })
+
+  test('R7: a typed change the server refuses goes back and says so', async ({ page }) => {
+    await cartFor(page.context(), [{ sku: SKU, qty: 1 }])
+    await page.goto('/cart')
+    const field = line(page).getByRole('textbox')
+    await expect(field).toHaveValue('1')
+    await page.route('**/*', (route) => (route.request().headers()['next-action'] ? route.abort() : route.continue()))
+    await typeInto(page, line(page), '23')
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Không cập nhật được giỏ hàng. Vui lòng thử lại.')).toBeVisible()
+    await expect(field).toHaveValue('1')
+  })
+
+  test('R9: a quantity of 12345 can be read in full and nothing scrolls sideways', async ({ page }) => {
+    await updatePack(SKU, { stock: 20000 })
+    await cartFor(page.context(), [{ sku: SKU, qty: 12345 }])
+    for (const path of ['/c/nuoc-uong', '/cart', '/p/nuoc-suoi-tinh-khiet']) {
+      await page.goto(path)
+      const field = page.getByRole('main').getByRole('textbox', { name: /^Số lượng/ }).first()
+      if (path.startsWith('/p/')) {
+        await typeInto(page, details(page), '7000')
+        await page.keyboard.press('Enter')
+      } else await expect(field).toHaveValue('12345')
+      expect(await field.evaluate((el) => el.scrollWidth <= el.clientWidth), path).toBe(true)
+      await expectAccessibleAtBothWidths(page)
+    }
+    await page.getByRole('button', { name: /Thêm vào giỏ/ }).first().click()
+    const drawer = page.getByRole('dialog')
+    await expect(drawer.getByRole('textbox')).toHaveValue('19345')
+    await drawer.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
+    await expectAccessibleAtBothWidths(page)
+  })
+
+  test('R10: the product page always shows how many of the chosen pack are left', async ({ page }) => {
+    await updatePack('nuoc-suoi-tinh-khiet-thung-24-chai', { stock: 50 })
+    for (const [stock, text] of [
+      [100, 'Còn 100 trong kho'],
+      [10, 'Sắp hết hàng · Còn 10 trong kho'],
+      [0, 'Hết hàng'],
+    ] as const) {
+      await updatePack(SKU, { stock })
+      await page.goto('/p/nuoc-suoi-tinh-khiet')
+      await expect(details(page).getByText(text, { exact: true })).toBeVisible()
+    }
+    await packChoice(page).getByRole('radio', { name: /Thùng 24 chai/ }).click()
+    await expect(details(page).getByText('Còn 50 trong kho', { exact: true })).toBeVisible()
+  })
+
+  test('R11: 150 of a pack can be typed, kept, raised and ordered', async ({ page }) => {
+    await updatePack(SKU, { stock: 500 })
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    await expect(page.getByRole('banner').getByRole('button', { name: /Mở giỏ hàng, 0 món/ })).toBeVisible()
+    await typeInto(page, details(page), '150')
+    const added = answered(page)
+    await details(page).getByRole('button', { name: /Thêm vào giỏ/ }).click()
+    await added
+    await page.goto('/cart')
+    await expect(line(page).getByRole('textbox')).toHaveValue('150')
+    const raised = answered(page)
+    await line(page).getByRole('button', { name: 'Tăng số lượng' }).click()
+    await raised
+    await expect(line(page).getByRole('textbox')).toHaveValue('151')
+    await page.goto('/checkout')
+    await fillCheckout(page)
+    await placeOrder(page)
+    await expect(page).toHaveURL(/\/order\//)
+    const [item] = await sql`select qty from order_items order by order_id desc limit 1`
+    const [pack] = await sql`select stock from product_variants where sku = ${SKU}`
+    expect([item.qty, pack.stock]).toEqual([151, 349])
   })
 })
 

@@ -78,7 +78,10 @@ export function AdminChrome({ storeOpen, children }: { storeOpen: Promise<boolea
       </Suspense>
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-          <p className="mr-auto text-lg font-bold text-sea md:mr-0">Quản lý cửa hàng</p>
+          {/* Opens the store, so Thy can see her changes there (unsaved-product-notice R1). */}
+          <Link href="/" className="mr-auto rounded-sm text-lg font-bold text-sea hover:underline md:mr-0">
+            Quản lý cửa hàng
+          </Link>
           <nav aria-label="Quản lý" className="order-last w-full md:order-none md:mr-auto md:w-auto">
             <ul className="flex gap-1">
               {LINKS.map((link) => (
@@ -95,7 +98,7 @@ export function AdminChrome({ storeOpen, children }: { storeOpen: Promise<boolea
             </ul>
           </nav>
           <form action={signOut}>
-            <Button type="submit" variant="outline" size="lg">
+            <Button type="submit" variant="outline" size="lg" data-leaves>
               Đăng xuất
             </Button>
           </form>

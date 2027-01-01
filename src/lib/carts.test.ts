@@ -40,11 +40,12 @@ describe('setLine and readCart', () => {
     })
   })
 
-  it('cap a line at 99, take it out at 0, and keep each shopper’s cart apart', async () => {
+  it('hold more than 99 when they are in stock (type-quantity R11), take a line out at 0, and keep each shopper’s cart apart', async () => {
     const [shopper, other] = [randomUUID(), randomUUID()]
     const bottle = await packId(BOTTLE)
-    await setLine(shopper, bottle, 500)
-    expect((await readCart(shopper))[0].qty).toBe(99)
+    await sql`update product_variants set stock = 500 where id = ${bottle}`
+    await setLine(shopper, bottle, 150)
+    expect((await readCart(shopper))[0].qty).toBe(150)
     expect(await readCart(other)).toEqual([])
     await setLine(shopper, bottle, 0)
     expect(await readCart(shopper)).toEqual([])

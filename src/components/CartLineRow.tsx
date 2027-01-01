@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { ProductImage } from '@/components/ProductImage'
 import { QuantityStepper, StockLimitNote } from '@/components/QuantityStepper'
-import { formatPrice, lineLimit } from '@/lib/store'
+import { formatPrice } from '@/lib/store'
 import type { CartLine } from '@/lib/carts'
 import { useCart } from '@/store/cart-context'
 
@@ -24,7 +24,7 @@ export function CartLineRow({ line, onNavigate }: { line: CartLine; onNavigate?:
       <div className="flex flex-col items-end gap-1.5">
         <QuantityStepper
           value={line.qty}
-          max={lineLimit(line.pack.stock)}
+          max={line.pack.stock}
           onChange={(q) => setQty(line.packId, q)}
           label={`Số lượng ${line.product.name}`}
         />
