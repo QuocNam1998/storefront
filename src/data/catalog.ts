@@ -4,6 +4,7 @@ import {
   Cookie,
   CupSoda,
   Droplet,
+  Flower2,
   Leaf,
   Milk,
   Nut,
@@ -12,6 +13,7 @@ import {
   Scroll,
   ShowerHead,
   SprayCan,
+  TreePalm,
   Wheat,
   type LucideIcon,
 } from 'lucide-react'
@@ -66,6 +68,8 @@ const CATEGORY_LOOKS = new Map([
   ['do-an-vat', { tint: 'bg-tint-snacks', iconColor: 'text-icon-snacks' }],
   ['nuoc-uong', { tint: 'bg-tint-drinks', iconColor: 'text-icon-drinks' }],
   ['nhu-yeu-pham', { tint: 'bg-tint-essentials', iconColor: 'text-icon-essentials' }],
+  ['trai-cay', { tint: 'bg-tint-fruit', iconColor: 'text-icon-fruit' }],
+  ['lam-vuon-nong-trai', { tint: 'bg-tint-garden', iconColor: 'text-icon-garden' }],
 ])
 const NEUTRAL_LOOK = { tint: 'bg-mist', iconColor: 'text-ink-soft' }
 
@@ -82,6 +86,8 @@ const SUBCATEGORY_ICONS = new Map<string, LucideIcon>([
   ['ve-sinh-nha-cua', SprayCan],
   ['cham-soc-ca-nhan', ShowerHead],
   ['gao-gia-vi', Wheat],
+  ['trai-cay-tuoi', TreePalm],
+  ['hoa-cay-canh', Flower2],
 ])
 
 /** The category's tint and icon color, or a neutral look for a category the store has no style for. */
@@ -110,8 +116,10 @@ export function productsInCategory(catalog: Catalog, categorySlug: string): Prod
   return catalog.products.filter((p) => p.categorySlug === categorySlug)
 }
 
+/** The links to every category, then to the deals while there are any. */
 export function navLinks(catalog: Catalog) {
-  return [
+  const deals = dealProducts(catalog).length
+  const categories = [
     ...catalog.categories.map((c) => ({
       to: `/c/${c.slug}`,
       label: c.name,
@@ -119,8 +127,9 @@ export function navLinks(catalog: Catalog) {
       ...categoryLook(c.slug),
       count: productsInCategory(catalog, c.slug).length,
     })),
-    { to: '/deals', label: 'Ưu đãi', icon: BadgePercent, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: dealProducts(catalog).length },
   ]
+  if (deals === 0) return categories
+  return [...categories, { to: '/deals', label: 'Ưu đãi', icon: BadgePercent, tint: 'border border-line bg-surface', iconColor: 'text-sea', count: deals }]
 }
 
 /** The rest of the subcategory first, then the rest of the category. */

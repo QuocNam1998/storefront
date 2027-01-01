@@ -4,6 +4,7 @@ import {
   dealProducts,
   getCategoryBySlug,
   getProductBySlug,
+  navLinks,
   productsInCategory,
   similarProducts,
   subcategoryIcon,
@@ -33,6 +34,14 @@ describe('catalog lookups', () => {
   it('lists similar products from the same subcategory first, then the same category', () => {
     const water = testProduct('nuoc-suoi-tinh-khiet')
     expect(similarProducts(catalog, water).map((p) => p.name)).toEqual(['Nước khoáng thiên nhiên', 'Nước dừa đóng hộp'])
+  })
+})
+
+describe('navLinks', () => {
+  it('links to the deals only while there are any (three-product-store R6)', () => {
+    const noDeals = { ...catalog, products: [testProduct('banh-quy-bo')] }
+    expect(navLinks(catalog).map((l) => l.to)).toEqual(['/c/do-an-vat', '/c/nuoc-uong', '/c/nhu-yeu-pham', '/deals'])
+    expect(navLinks(noDeals).map((l) => l.to)).toEqual(['/c/do-an-vat', '/c/nuoc-uong', '/c/nhu-yeu-pham'])
   })
 })
 

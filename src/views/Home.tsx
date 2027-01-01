@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ProductGrid } from '@/components/ProductGrid'
 import { CategoryIconRow } from '@/components/SiteChrome'
 import { Button } from '@/components/ui/button'
-import type { Catalog } from '@/data/catalog'
+import { dealProducts, type Catalog } from '@/data/catalog'
 import { DELIVERY_PROMISE, FREE_DELIVERY_RULE } from '@/lib/store'
 
 export function Home({ catalog }: { catalog: Catalog }) {
@@ -17,9 +17,11 @@ export function Home({ catalog }: { catalog: Catalog }) {
             {DELIVERY_PROMISE}
           </h1>
           <p className="mt-2 sm:text-lg">{FREE_DELIVERY_RULE}.</p>
-          <Button asChild size="lg" className="mt-5 h-11 rounded-full bg-apricot px-5 font-semibold text-ink hover:bg-apricot/85">
-            <Link href="/deals">Xem ưu đãi</Link>
-          </Button>
+          {dealProducts(catalog).length > 0 && (
+            <Button asChild size="lg" className="mt-5 h-11 rounded-full bg-apricot px-5 font-semibold text-ink hover:bg-apricot/85">
+              <Link href="/deals">Xem ưu đãi</Link>
+            </Button>
+          )}
         </div>
         <ShoppingBasket aria-hidden="true" className="hidden size-24 shrink-0 text-apricot md:block" strokeWidth={1.5} />
       </section>

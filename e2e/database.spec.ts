@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { expectAccessibleAtBothWidths } from './accessible'
-import { cartFor, resetDatabase, sql, updatePack, updateProduct } from './db'
+import { signIn } from './admin'
+import { cartFor, releaseThreeProducts, resetDatabase, sql, updatePack, updateProduct } from './db'
 import { answered, fillCheckout, placeOrder, productInfo, productInfoRows } from './shopper'
 
 // Every test here changes the database, so each starts from the starting catalog.
@@ -719,5 +720,100 @@ test.describe('R5, R7, R13, R25, R28, R29: orders are placed and read on the ser
     expect(await sql`select 1 from orders where number = 'THY-123456'`).toHaveLength(0)
     await page.goto('/order/THY-123456')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy đơn hàng')
+  })
+})
+
+test.describe('three-product-store: the store once it sells three products', () => {
+  // loading.spec.ts runs next and reads the starting catalog without resetting it.
+  test.afterAll(resetDatabase)
+
+  const PRODUCTS = [
+    ['Soda chanh', 'nuoc-uong', 'Nước uống', 'soda-chanh'],
+    ['Dừa tươi', 'trai-cay', 'Trái cây', 'dua-tuoi'],
+    ['Hoa tươi', 'lam-vuon-nong-trai', 'Làm vườn & Nông trại', 'hoa-tuoi'],
+  ] as const
+
+  test('R1, R5, R6: home lists the three products and their categories, with no deals, and each category holds its product', async ({ page }) => {
+    await releaseThreeProducts()
+    await page.goto('/')
+    await expect(page.getByRole('main')).toContainText('3 sản phẩm')
+    await expect(page.getByRole('article').getByRole('heading')).toHaveText(PRODUCTS.map(([name]) => name))
+    const links = page.getByRole('navigation', { name: 'Danh mục' }).getByRole('link')
+    await expect(links).toHaveText([/^Tất cả/, ...PRODUCTS.map(([, , category]) => new RegExp(`^${category}`))])
+    await expect(page.getByRole('link', { name: /ưu đãi/i })).toHaveCount(0)
+    for (const [name, slug] of PRODUCTS) {
+      await page.goto(`/c/${slug}`)
+      await expect(page.getByRole('article').getByRole('heading')).toHaveText([name])
+      await expect(page.getByRole('toolbar', { name: 'Loại sản phẩm' }).getByRole('button')).toHaveCount(1)
+      await page.goto(`/search?q=${encodeURIComponent(name)}`)
+      await expect(tile(page, name)).toBeVisible()
+    }
+  })
+
+  test('R6: the first deal brings both deals links back', async ({ page }) => {
+    await releaseThreeProducts()
+    await updatePack('dua-tuoi-1-qua', { deal_price: 15000 })
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Xem ưu đãi' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Danh mục' }).getByRole('link', { name: /^Ưu đãi/ })).toBeVisible()
+  })
+
+  test('R1, R4: a cart keeps only what’s still sold, and all three products can be ordered together', async ({ page, context }) => {
+    await cartFor(context, [{ sku: 'banh-quy-bo-hop-454g', qty: 1 }, { sku: 'soda-chanh-lon-330ml', qty: 1 }])
+    await releaseThreeProducts()
+    for (const [name, , , slug] of PRODUCTS.slice(1)) {
+      await page.goto(`/p/${slug}`)
+      const saved = answered(page)
+      await page.getByRole('main').getByRole('button', { name: /^Thêm vào giỏ/ }).click()
+      await saved
+      await expect(page.getByRole('dialog', { name: 'Giỏ hàng' })).toContainText(name)
+    }
+    await page.goto('/cart')
+    for (const [name] of PRODUCTS) await expect(page.getByRole('main')).toContainText(name)
+    await expect(page.getByRole('main')).not.toContainText('Bánh quy bơ')
+    await page.goto('/checkout')
+    await fillCheckout(page)
+    await placeOrder(page)
+    await expect(page).toHaveURL(/\/order\//)
+    for (const [name] of PRODUCTS) await expect(page.getByRole('main')).toContainText(name)
+  })
+
+  test('R10: similar products show only once the category has another product', async ({ page }) => {
+    await releaseThreeProducts()
+    const similar = page.getByRole('region', { name: 'Có thể bạn cũng thích' })
+    await page.goto('/p/dua-tuoi')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dừa tươi')
+    await expect(similar).toHaveCount(0)
+    await addProduct('trai-cay-tuoi', 'Xoài thử', 'xoai-thu')
+    await page.goto('/p/dua-tuoi')
+    await expect(similar.getByRole('article')).toHaveCount(1)
+  })
+
+  test('R5, R9: a deleted product and category are not found, and the admin pages list only what’s left', async ({ page }) => {
+    await releaseThreeProducts()
+    for (const path of ['/c/do-an-vat', '/p/banh-quy-bo']) {
+      expect((await page.goto(path))?.status(), path).toBe(404)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Không tìm thấy trang')
+    }
+    await signIn(page, '/admin/categories')
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(PRODUCTS.map(([, , category]) => category))
+    await page.goto('/admin/products')
+    for (const [name] of PRODUCTS) await expect(page.getByRole('main').getByRole('link', { name })).toBeVisible()
+    await expect(page.getByRole('main')).not.toContainText('Bánh quy bơ')
+  })
+
+  test('R8: the new categories have their own color and icon, and every page fits and passes the accessibility checks', async ({ page }) => {
+    await releaseThreeProducts()
+    await page.goto('/')
+    const placeholder = (name: string) => tile(page, name).locator('[aria-hidden="true"]').first()
+    await expect(placeholder('Dừa tươi')).toHaveClass(/bg-tint-fruit/)
+    await expect(placeholder('Dừa tươi').locator('svg')).toHaveClass(/lucide-tree-palm/)
+    await expect(placeholder('Hoa tươi')).toHaveClass(/bg-tint-garden/)
+    await expect(placeholder('Hoa tươi').locator('svg')).toHaveClass(/lucide-flower/)
+    for (const path of ['/', '/c/trai-cay', '/c/lam-vuon-nong-trai', '/p/dua-tuoi', '/p/hoa-tuoi']) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expectAccessibleAtBothWidths(page)
+    }
   })
 })

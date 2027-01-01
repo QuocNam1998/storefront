@@ -223,6 +223,7 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
 
 export function ProductPage({ catalog, product }: { catalog: Catalog; product: Product }) {
   const category = getCategoryBySlug(catalog, product.categorySlug)
+  const similar = similarProducts(catalog, product).slice(0, 4)
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
@@ -254,20 +255,20 @@ export function ProductPage({ catalog, product }: { catalog: Catalog; product: P
         </ol>
       </nav>
       <ProductDetail key={product.id} catalog={catalog} product={product} />
-      <section aria-labelledby="similar-products" className="mt-12">
-        <h2 id="similar-products" className="text-2xl font-semibold">
-          Có thể bạn cũng thích
-        </h2>
-        <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-5">
-          {similarProducts(catalog, product)
-            .slice(0, 4)
-            .map((p) => (
+      {similar.length > 0 && (
+        <section aria-labelledby="similar-products" className="mt-12">
+          <h2 id="similar-products" className="text-2xl font-semibold">
+            Có thể bạn cũng thích
+          </h2>
+          <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-5">
+            {similar.map((p) => (
               <li key={p.id} className="grid">
                 <ProductTile product={p} />
               </li>
             ))}
-        </ul>
-      </section>
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

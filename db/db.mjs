@@ -9,13 +9,16 @@ export const TEST_DATABASE_URL = 'postgres://postgres:postgres@localhost:5433/st
 /** The admin password both test runners give the store (implement-admin-feature R2). */
 export const TEST_ADMIN_PASSWORD = 'mat-khau-thu-nghiem-cua-thy'
 
-/** Applies, in file name order, every migration in `db/migrations/` the database hasn't recorded yet, each in its own transaction. */
-export async function migrate(url) {
+/**
+ * Applies, in file name order, every migration in `db/migrations/` the database hasn't recorded yet, each in its own
+ * transaction. One named in `leaveOut` waits for the next call.
+ */
+export async function migrate(url, leaveOut) {
   const sql = postgres(url, { onnotice: false, max: 1 })
   try {
     await sql`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`
     const applied = new Set((await sql`select name from schema_migrations`).map((row) => row.name))
-    const pending = readdirSync(migrations).filter((name) => name.endsWith('.sql') && !applied.has(name)).sort()
+    const pending = readdirSync(migrations).filter((name) => name.endsWith('.sql') && name !== leaveOut && !applied.has(name)).sort()
     for (const name of pending) {
       await sql.begin(async (tx) => {
         await tx.unsafe(readFileSync(path.join(migrations, name), 'utf8'))
@@ -29,7 +32,7 @@ export async function migrate(url) {
 }
 
 /** Empties the database and migrates it again. Only a database on this machine can be reset, so a production address can never be wiped. */
-export async function reset(url) {
+export async function reset(url, leaveOut) {
   const { hostname } = new URL(url)
   if (!['localhost', '127.0.0.1'].includes(hostname)) {
     throw new Error(`Refusing to reset the database on ${hostname}: reset only runs on a local database.`)
@@ -41,7 +44,15 @@ export async function reset(url) {
   } finally {
     await sql.end()
   }
-  await migrate(url)
+  await migrate(url, leaveOut)
+}
+
+/**
+ * Empties the test database and fills it with the 24 products the store opened with, whose deals, several packs and low
+ * stock the tests need. Calling `migrate` next brings it to the three products the store sells (three-product-store).
+ */
+export function resetTestDatabase() {
+  return reset(TEST_DATABASE_URL, '0006_three_products.sql')
 }
 
 if (process.argv[1] === import.meta.filename) {

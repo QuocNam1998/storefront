@@ -7,13 +7,16 @@
 import { randomUUID } from 'node:crypto'
 import type { BrowserContext } from '@playwright/test'
 import postgres from 'postgres'
-import { reset, TEST_DATABASE_URL } from '../db/db.mjs'
+import { migrate, resetTestDatabase, TEST_DATABASE_URL } from '../db/db.mjs'
 
 export const sql = postgres(TEST_DATABASE_URL, { onnotice: false })
 
 /** Empties the test database and fills it with the starting catalog again. */
-export function resetDatabase() {
-  return reset(TEST_DATABASE_URL)
+export const resetDatabase = resetTestDatabase
+
+/** Brings the starting catalog to the three products the store sells, as its release does (three-product-store). */
+export function releaseThreeProducts() {
+  return migrate(TEST_DATABASE_URL)
 }
 
 type Row = Record<string, string | number | boolean | null>

@@ -90,7 +90,7 @@ function toProducts(productRows: ProductRow[], packRows: PackRow[]): Product[] {
 
 /**
  * Everything for sale: packs that are active and sold by the pack of products that aren't hidden, and the products that
- * still have one. Brand, SKU, barcode and attributes are never read, so no page can show them. Read once per request,
+ * still have one. A category or subcategory with no such product is left out (three-product-store R5). Brand, SKU, barcode and attributes are never read, so no page can show them. Read once per request,
  * however many parts ask.
  */
 export const getCatalog = cache(async (): Promise<Catalog> => {
@@ -111,14 +111,17 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
       where ${forSale()}
       order by v.position, v.id`,
   ]))
+  const products = toProducts(productRows, packRows)
+  const filled = new Set(products.map((p) => p.subcategorySlug))
   const categories = categoryRows
     .filter((c) => c.parent_id === null)
     .map((c) => ({
       slug: c.slug,
       name: c.name,
-      subcategories: categoryRows.filter((s) => s.parent_id === c.id).map((s) => ({ slug: s.slug, name: s.name })),
+      subcategories: categoryRows.filter((s) => s.parent_id === c.id && filled.has(s.slug)).map((s) => ({ slug: s.slug, name: s.name })),
     }))
-  return { categories, products: toProducts(productRows, packRows) }
+    .filter((c) => c.subcategories.length > 0)
+  return { categories, products }
 })
 
 /** Whether shoppers can change their carts and place orders. Thy closes the store for maintenance (decision 0014). */

@@ -603,6 +603,10 @@ test.describe('R21, R23, R24, R33, R35: categories', () => {
       await drinks.getByRole('button', { name: 'Lên Cà phê & ca cao' }).click()
       await expect(drinks.getByRole('listitem').nth(3 - i)).toContainText('Cà phê & ca cao')
     }
+    // The store shows a subcategory once it has a product for sale (three-product-store R5).
+    await page.goto('/c/nuoc-uong')
+    await expect(chips(page)).not.toContainText('Cà phê & ca cao')
+    await sql`update products set category_id = (select id from categories where slug = 'ca-phe') where slug = 'soda-chanh'`
     await page.goto('/c/nuoc-uong')
     await expect(chips(page).getByRole('button').first()).toHaveText(/Cà phê & ca cao/)
   })
