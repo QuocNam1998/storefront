@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2027-01-01
+
+### Added
+
+- Two products: `Dừa tươi` in the new category `Trái cây`, and `Hoa tươi` in the new category `Làm vườn & Nông trại`. Their prices and stock are placeholders until the real ones are entered in the admin pages.
+
+### Changed
+
+- A category or subcategory shows in the store only while it has a product for sale. The admin pages still list them all.
+- The links to `Ưu đãi` show only while something is on a deal, and a product page's `Có thể bạn cũng thích` only when there's something to list.
+- The search box reads `Tìm sản phẩm…`, and the store's description no longer names categories.
+
+### Removed
+
+- 23 of the 24 products the store opened with, and the categories this leaves empty, deleted for good. `Soda chanh` stays. Past orders keep their lines.
+
 ## [0.7.0] - 2027-01-01
 
 ### Added
