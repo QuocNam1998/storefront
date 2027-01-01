@@ -1,6 +1,6 @@
 # 0016. Stock is the only limit on a cart line's quantity
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2027-01-01
 - **Raised by:** type-quantity
 

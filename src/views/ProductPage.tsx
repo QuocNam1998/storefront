@@ -12,7 +12,7 @@ import { CartCount } from '@/components/SiteChrome'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { getCategoryBySlug, similarProducts, type Catalog, type Pack, type Product } from '@/data/catalog'
-import { DELIVERY_PROMISE, FREE_DELIVERY_RULE, formatPrice, formatUnitPrice, lineLimit, STOCK_TEXT, stockLevel } from '@/lib/store'
+import { DELIVERY_PROMISE, FREE_DELIVERY_RULE, formatPrice, formatUnitPrice, STOCK_TEXT, stockLevel } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { useCart } from '@/store/cart-context'
 
@@ -135,8 +135,9 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
   const category = getCategoryBySlug(catalog, product.categorySlug)
   const stock = stockLevel(pack.stock)
   const inStock = stock !== 'out'
+  const stockText = [STOCK_TEXT[stock], inStock && `Còn ${pack.stock} trong kho`].filter(Boolean).join(' · ')
   // What the cart can still take of this pack, after what it already holds (R6).
-  const left = lineLimit(pack.stock) - getQty(pack.id)
+  const left = pack.stock - getQty(pack.id)
   const qty = Math.max(1, Math.min(wanted, left))
 
   const addToCart = () => {
@@ -174,19 +175,22 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
             <OldPrice pack={pack} />
           </p>
           <p className="mt-1 text-sm text-ink-soft tabular-nums">{formatUnitPrice(pack)}</p>
-          {STOCK_TEXT[stock] && <p className="mt-2 font-medium text-ink-soft">{STOCK_TEXT[stock]}</p>}
+          <p className="mt-2 font-medium text-ink-soft">{stockText}</p>
 
           {product.packs.length > 1 && <PackChoice product={product} pack={pack} onChange={setPackId} />}
 
           <div className="mt-6 flex flex-wrap gap-3">
             <div
               data-bottom-bar
-              className="flex flex-1 gap-3 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t max-md:border-line max-md:bg-surface max-md:p-4"
+              className="flex-1 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t max-md:border-line max-md:bg-surface max-md:p-4"
             >
-              {inStock && <QuantityStepper value={qty} max={Math.max(1, left)} onChange={setQty} label="Số lượng" size="lg" />}
-              <Button size="xl" disabled={left <= 0} onClick={addToCart} className="h-auto min-h-12 min-w-0 flex-1 rounded-xl px-4 whitespace-normal max-md:text-sm">
-                Thêm vào giỏ · {formatPrice(pack.price * qty)}
-              </Button>
+              <div className="flex gap-3">
+                {inStock && <QuantityStepper value={qty} max={Math.max(1, left)} onChange={setQty} label="Số lượng" size="lg" />}
+                <Button size="xl" disabled={left <= 0} onClick={addToCart} className="h-auto min-h-12 min-w-0 flex-1 rounded-xl px-4 whitespace-normal max-md:text-sm">
+                  Thêm vào giỏ · {formatPrice(pack.price * qty)}
+                </Button>
+              </div>
+              <StockLimitNote show={inStock && (getQty(pack.id) >= pack.stock || wanted > left)} className="mt-2" />
             </div>
             <Button
               size="xl"
@@ -198,7 +202,6 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
               Mua ngay
             </Button>
           </div>
-          <StockLimitNote show={inStock && getQty(pack.id) >= pack.stock} className="mt-3" />
 
           <DeliveryCard />
         </div>

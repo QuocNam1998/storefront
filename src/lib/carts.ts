@@ -1,6 +1,5 @@
 import type { Pack, Product } from '@/data/catalog'
 import { forSale, sql, toPack, withTimeout, type PackRow } from '@/lib/db'
-import { MAX_QTY } from '@/lib/store'
 
 /** What a cart line needs of its product: enough to name, link and picture it without the catalog. */
 export type CartProduct = Pick<Product, 'id' | 'slug' | 'name' | 'categorySlug' | 'subcategorySlug' | 'image'>
@@ -66,7 +65,7 @@ export async function readCart(shopperId: string): Promise<CartLine[]> {
 }
 
 /**
- * Sets how many of a pack the cart holds, up to what is left of it and never more than 99 (R6). 0 takes the line out.
+ * Sets how many of a pack the cart holds, up to what is left of it (decision 0016). 0 takes the line out.
  * A pack that isn't for sale, or has none left, is never added.
  */
 export async function setLine(shopperId: string, packId: number, qty: number) {
@@ -76,7 +75,7 @@ export async function setLine(shopperId: string, packId: number, qty: number) {
   }
   await withTimeout(sql`
     insert into cart_items (shopper_id, variant_id, qty)
-    select ${shopperId}, v.id, least(${qty}, ${MAX_QTY}, v.stock) from product_variants v
+    select ${shopperId}, v.id, least(${qty}, v.stock) from product_variants v
     join products p on p.id = v.product_id
     where v.id = ${packId} and ${forSale()} and v.stock > 0
     on conflict (shopper_id, variant_id) do update set qty = excluded.qty`)
@@ -84,13 +83,13 @@ export async function setLine(shopperId: string, packId: number, qty: number) {
 
 /**
  * Moves a cart the browser saved before the cart moved to the server (R9). Each line is matched by product id and SKU,
- * cut to what is in stock and to 99, and dropped if it no longer matches a pack for sale (feature decision 0001).
+ * cut to what is in stock, and dropped if it no longer matches a pack for sale (feature decision 0001).
  */
 export async function moveOldCart(shopperId: string, lines: OldCartLine[]) {
   if (lines.length === 0) return
   await withTimeout(sql`
     insert into cart_items (shopper_id, variant_id, qty)
-    select ${shopperId}, v.id, least(o.qty, ${MAX_QTY}, v.stock)
+    select ${shopperId}, v.id, least(o.qty, v.stock)
     from unnest(${lines.map((l) => Number(l.productId.slice(1)))}::int[], ${lines.map((l) => l.packId)}::text[],
       ${lines.map((l) => l.qty)}::int[]) as o(product_id, pack, qty)
     join products p on p.id = o.product_id

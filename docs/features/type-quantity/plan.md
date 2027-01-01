@@ -29,8 +29,10 @@ No new component, prop, token or dependency. `QuantityStepper`'s `max` loses its
 | File | Change |
 |---|---|
 | `src/components/QuantityStepper.tsx` | The field, `draft`, `commit`, Escape, and the hidden announced number |
-| `src/components/ProductTile.tsx` | `onBlur` also clears `refocus` when focus went to another control |
+| `src/components/ProductTile.tsx` | The tile can't grow past its column for a long number (R9), and `onBlur` also clears `refocus` when focus went to another control |
 | `src/views/ProductPage.tsx` | `Còn N trong kho`, `pack.stock` as the limit, and the stock message also when the wanted quantity was lowered to what's left |
+| `src/components/SiteChrome.tsx` | Found while building: the cart count's circle widens for numbers over 99, and the phone header keeps one row with them (R9) |
+| `src/app/(store)/layout.tsx`, `src/index.css` | Found while building: the stock message moves into the phone's bottom bar, where the stepper is, so the page leaves 1rem more room under the footer and below focused controls (R5) |
 | `src/lib/store.ts` | `MAX_QTY` and `lineLimit` removed |
 | `src/store/cart.tsx`, `src/components/CartLineRow.tsx`, `src/components/ProductTile.tsx` | `pack.stock` instead of `lineLimit` |
 | `src/lib/carts.ts`, `src/lib/actions.ts` | No 99 in `setLine`, `moveOldCart` or `changeCart` |
@@ -45,13 +47,13 @@ No new component, prop, token or dependency. `QuantityStepper`'s `max` loses its
 
 ## Steps
 
-- [ ] **1. Drop the limit of 99.** Migration, server, cart and store rules, with their tests (R11).
-- [ ] **2. The field.** Change `QuantityStepper.tsx` and add `QuantityStepper.test.tsx` (R1, R2, R3, R6, R8).
-- [ ] **3. Tiles.** Change `ProductTile.tsx` and add its tests (R1, R6).
-- [ ] **4. Product page.** Show the stock count (R10) and the stock message when a typed number is lowered (R5), and check that both add buttons take a number typed just before (R4).
-- [ ] **5. Browser tests** for R1 to R11, as listed below.
-- [ ] **6. Visual check** with the storefront-ui skill at 390 and 1366 px: product page, tile, drawer, cart panel and `/cart`, with the field at rest and focused, at 1 and at 12345 (R8, R9, R10).
-- [ ] **7. Docs and version.** Update `docs/architecture.md`, `README.md`, `CHANGELOG.md` and `package.json`, then run the full checks.
+- [x] **1. Drop the limit of 99.** Migration, server, cart and store rules, with their tests (R11).
+- [x] **2. The field.** Change `QuantityStepper.tsx` and add `QuantityStepper.test.tsx` (R1, R2, R3, R6, R8).
+- [x] **3. Tiles.** Change `ProductTile.tsx` and add its tests (R1, R6).
+- [x] **4. Product page.** Show the stock count (R10) and the stock message when a typed number is lowered (R5), and check that both add buttons take a number typed just before (R4).
+- [x] **5. Browser tests** for R1 to R11, as listed below.
+- [x] **6. Visual check** with the storefront-ui skill at 390 and 1366 px: product page, tile, drawer, cart panel and `/cart`, with the field at rest and focused, at 1 and at 12345 (R8, R9, R10).
+- [x] **7. Docs and version.** Update `docs/architecture.md`, `README.md`, `CHANGELOG.md` and `package.json`, then run the full checks.
 
 ## Tests
 

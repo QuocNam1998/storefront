@@ -212,6 +212,19 @@ test.describe('R40, R43: a shopper write while closed is refused with the mainte
     await expect(cartButton(page, 2)).toBeVisible()
   })
 
+  test('typing a quantity saves nothing and opens the maintenance page (type-quantity R7)', async ({ page }) => {
+    await cartFor(page.context(), [{ sku: 'nuoc-suoi-tinh-khiet-chai-500ml', qty: 2 }])
+    await page.goto('/cart')
+    const field = page.getByRole('main').getByRole('textbox')
+    await expect(field).toHaveValue('2')
+    await setStoreOpen(false)
+    const before = await cartRows()
+    await field.fill('23')
+    await field.press('Enter')
+    await expectMaintenancePage(page)
+    expect(await cartRows()).toEqual(before)
+  })
+
   test('Mua ngay saves nothing, and Tải lại brings back the product page, not checkout', async ({ page }) => {
     await page.goto('/p/nuoc-suoi-tinh-khiet')
     await expect(cartButton(page, 0)).toBeVisible()

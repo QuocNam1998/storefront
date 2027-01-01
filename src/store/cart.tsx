@@ -4,7 +4,6 @@ import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useSta
 import type { Pack } from '@/data/catalog'
 import { changeCart, loadCart } from '@/lib/actions'
 import type { CartLine, CartProduct } from '@/lib/carts'
-import { lineLimit } from '@/lib/store'
 import { currentAddress } from '@/lib/utils'
 import { CartContext, type CartContextValue } from '@/store/cart-context'
 
@@ -69,7 +68,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // last confirmed.
   const change = useCallback(
     (product: CartProduct, pack: Pack, qty: number) => {
-      const next = Math.min(lineLimit(pack.stock), Math.max(0, qty))
+      const next = Math.min(pack.stock, Math.max(0, qty))
       const from = currentAddress()
       startTransition(async () => {
         show({ product, pack, qty: next })

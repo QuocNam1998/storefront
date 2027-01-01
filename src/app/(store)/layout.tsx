@@ -28,7 +28,7 @@ export default function StoreLayout({ children }: { children: ReactNode }) {
           <StoreNavigationTracker />
           <ClosedGate>
             {/* Leaves room under the footer on phones, so a bar fixed to the bottom of the screen never covers it. */}
-            <div className="flex min-h-svh flex-col max-md:has-[[data-bottom-bar]]:pb-24">
+            <div className="flex min-h-svh flex-col max-md:has-[[data-bottom-bar]]:pb-28">
               <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-surface">
                 Bỏ qua đến nội dung chính
               </a>
