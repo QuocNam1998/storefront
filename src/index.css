@@ -176,7 +176,7 @@
 /* On phones, a control that gets focus scrolls clear of a bar fixed to the bottom of the screen. */
 @media (width < 48rem) {
   html:has([data-bottom-bar]) {
-    scroll-padding-bottom: 6rem;
+    scroll-padding-bottom: 7rem;
   }
 }
 

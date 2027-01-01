@@ -58,12 +58,12 @@ function SearchFormFromAddress() {
   return <SearchForm current={useSearchParams().get('q') ?? ''} />
 }
 
-/** The yellow circle with the number of items in the cart. */
+/** The yellow circle with the number of items in the cart, which widens for longer numbers. */
 export function CartCount({ count }: { count: number }) {
   // Never a wrong count while the cart loads: its place is kept, and a skeleton shows if the load is slow.
   const { loaded } = useCart()
   if (!loaded) return <CountSkeleton />
-  return <span className="grid size-6 place-items-center rounded-full bg-apricot text-sm font-bold text-ink tabular-nums">{count}</span>
+  return <span className="grid h-6 min-w-6 place-items-center rounded-full px-1 bg-apricot text-sm font-bold text-ink tabular-nums">{count}</span>
 }
 
 /**
@@ -128,7 +128,7 @@ export function SiteHeader() {
   const onProductPage = usePathname().startsWith('/p/')
   return (
     <header className={cn('sticky top-0 z-40 border-b border-line bg-surface', onProductPage && 'max-md:hidden')}>
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 md:gap-x-6 sm:px-6">
         <Link href="/" className="mr-auto rounded-md md:mr-0">
           <StoreLogo />
         </Link>

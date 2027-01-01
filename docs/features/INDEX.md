@@ -18,4 +18,5 @@ Status: `spec` → `planned` → `in-progress` → `verified` → `done` (once i
 | implement-admin-feature | done | david | [features/_archive/implement-admin-feature/](_archive/implement-admin-feature/) |
 | admin-image-feature | done | david | [features/_archive/admin-image-feature/](_archive/admin-image-feature/) |
 | 26-cart-load-taken-for-add | done | david | [features/_archive/26-cart-load-taken-for-add/](_archive/26-cart-load-taken-for-add/) |
+| type-quantity | done | david | [features/_archive/type-quantity/](_archive/type-quantity/) |
 | unsaved-product-notice | verified | david | [features/unsaved-product-notice/](unsaved-product-notice/) |

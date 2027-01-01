@@ -12,6 +12,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `Quản lý cửa hàng` title on the admin pages opens the store.
 - A notice before leaving a product or pack with unsaved changes, whether by the title, any other link on the page or `Đăng xuất`. Reloading or closing the tab brings up the browser's own question.
 
+## [0.6.0] - 2027-01-01
+
+### Added
+
+- Shoppers can type a quantity into every quantity stepper: on the product page, cart lines and product tiles. It takes effect on Enter or on leaving the field, and a number above what's in stock drops to what's left, with `Đã đạt số lượng còn trong kho`.
+- The product page always shows how many of the chosen pack are left, for example `Còn 100 trong kho`.
+
+### Changed
+
+- A cart line is no longer limited to 99. What's in stock is the only limit.
+- On phones, the product page's stock message shows in the bar at the bottom of the screen, beside the quantity.
+
+### Fixed
+
+- The cart count no longer spills out of its yellow circle when the cart holds more than 99 items.
+
 ## [0.5.2] - 2026-12-31
 
 ### Changed

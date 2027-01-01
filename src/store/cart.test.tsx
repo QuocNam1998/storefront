@@ -38,12 +38,12 @@ describe('cart', () => {
     expect(result.current.lines.map((l) => l.pack.label)).toEqual(['Chai 500 ml', 'Lốc 6 chai'])
   })
 
-  it('never asks for more than 99 of a pack', async () => {
+  it('takes more than 99 of a pack when the store has them (type-quantity R11)', async () => {
     const { result } = await renderCart()
-    await act(async () => result.current.add(water, bottle, 98))
-    await act(async () => result.current.add(water, bottle, 5))
-    expect(changeCart).toHaveBeenLastCalledWith(bottle.id, 99)
-    expect(result.current.lines[0].qty).toBe(99)
+    await act(async () => result.current.add(water, { ...bottle, stock: 500 }, 98))
+    await act(async () => result.current.add(water, { ...bottle, stock: 500 }, 52))
+    expect(changeCart).toHaveBeenLastCalledWith(bottle.id, 150)
+    expect(result.current.lines[0].qty).toBe(150)
   })
 
   it('never asks for more than the pack has left (R6)', async () => {
