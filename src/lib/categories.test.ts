@@ -70,11 +70,12 @@ describe('saveCategory (implement-admin-feature R21, R22, R24)', () => {
     expect(await subcategoriesOf(NUOC_UONG)).toEqual(['Nước suối', 'Nước có ga', 'Nước ép & sữa', 'Trà', 'Cà phê'])
     expect(await saveCategory(id, true, { ...CA_PHE, name: ' Cà phê & ca cao ', slug: 'ca-phe-ca-cao' })).toEqual({ id })
     expect(await getCategoryForAdmin(id)).toEqual({ id, form: { name: 'Cà phê & ca cao', slug: 'ca-phe-ca-cao', parent: 'nuoc-uong' } })
+    // The store shows it once it has a product for sale (three-product-store R5).
+    await sql`update products set category_id = ${id} where slug = 'tra-xanh-khong-duong'`
     const store = (await getCatalog()).categories.find((c) => c.slug === 'nuoc-uong')
     expect(store?.subcategories.at(-1)).toEqual({ slug: 'ca-phe-ca-cao', name: 'Cà phê & ca cao' })
 
     // Moved to another store category, it goes last there, with its products.
-    await sql`update products set category_id = ${id} where slug = 'tra-xanh-khong-duong'`
     expect(await saveCategory(id, true, { name: 'Cà phê & ca cao', slug: 'ca-phe-ca-cao', parent: 'do-an-vat' })).toEqual({ id })
     expect(await subcategoriesOf(DO_AN_VAT)).toEqual(['Snack & khoai tây chiên', 'Bánh quy & bánh gạo', 'Hạt & trái cây sấy', 'Kẹo', 'Cà phê & ca cao'])
     expect((await getCatalog()).products.find((p) => p.slug === 'tra-xanh-khong-duong')).toMatchObject({ categorySlug: 'do-an-vat', subcategorySlug: 'ca-phe-ca-cao' })
@@ -82,9 +83,10 @@ describe('saveCategory (implement-admin-feature R21, R22, R24)', () => {
 
   it('adds a store category last, with a subcategory the store shows under it', async () => {
     const id = await add({ name: 'Đồ đông lạnh', slug: 'do-dong-lanh', parent: '' }, false)
-    await add({ name: 'Kem', slug: 'kem', parent: 'do-dong-lanh' })
+    const kem = await add({ name: 'Kem', slug: 'kem', parent: 'do-dong-lanh' })
     const categories = await listCategories()
     expect(categories.at(-1)).toMatchObject({ id, name: 'Đồ đông lạnh', subcategories: [{ name: 'Kem', products: 0 }] })
+    await sql`update products set category_id = ${kem} where slug = 'tra-xanh-khong-duong'`
     expect((await getCatalog()).categories.at(-1)).toEqual({ slug: 'do-dong-lanh', name: 'Đồ đông lạnh', subcategories: [{ slug: 'kem', name: 'Kem' }] })
   })
 

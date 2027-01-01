@@ -1,7 +1,7 @@
 import { AdminListSkeleton } from '@/components/Skeletons'
 import { WhenReady } from '@/components/WhenReady'
 import { requireAdmin } from '@/lib/admin-session'
-import { getCatalog } from '@/lib/db'
+import { listCategories } from '@/lib/categories'
 import { listProducts } from '@/lib/products'
 import { Products } from '@/views/admin/Products'
 
@@ -11,8 +11,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const params = await searchParams
   const q = typeof params.q === 'string' ? params.q.trim() : ''
   return (
-    <WhenReady data={Promise.all([listProducts(), getCatalog()])} fallback={<AdminListSkeleton />}>
-      {([products, { categories }]) => {
+    <WhenReady data={Promise.all([listProducts(), listCategories()])} fallback={<AdminListSkeleton />}>
+      {([products, categories]) => {
         const slugs = categories.flatMap((c) => [c.slug, ...c.subcategories.map((s) => s.slug)])
         const category = typeof params.category === 'string' && slugs.includes(params.category) ? params.category : ''
         return <Products products={products} categories={categories} category={category} q={q} />

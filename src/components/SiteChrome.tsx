@@ -47,7 +47,7 @@ function SearchForm({ current }: { current: string }) {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         disabled={!loaded}
-        placeholder="Tìm đồ ăn vặt, nước uống, nhu yếu phẩm…"
+        placeholder="Tìm sản phẩm…"
         className="h-11 rounded-xl bg-mist pl-10 disabled:bg-mist disabled:opacity-100"
       />
     </form>

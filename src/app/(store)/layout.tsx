@@ -10,7 +10,7 @@ import '@/index.css'
 
 export const metadata: Metadata = {
   title: 'Cửa hàng của Thy',
-  description: 'Đồ ăn vặt, nước uống và nhu yếu phẩm. Giao hàng trong 2 giờ.',
+  description: 'Tạp hóa gần nhà. Giao hàng trong 2 giờ.',
   icons: { icon: { url: '/favicon.svg', type: 'image/svg+xml' } },
 }
 

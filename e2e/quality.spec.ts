@@ -23,7 +23,7 @@ for (const path of PAGES) {
       const mist = await page.locator('html').evaluate((html) => getComputedStyle(html).getPropertyValue('--mist').trim().toUpperCase())
       expect(mist).toMatch(/^#[0-9A-F]{6}$/)
       expect((await page.locator('meta[name="theme-color"]').getAttribute('content'))?.toUpperCase()).toBe(mist)
-      await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Đồ ăn vặt, nước uống và nhu yếu phẩm. Giao hàng trong 2 giờ.')
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Tạp hóa gần nhà. Giao hàng trong 2 giờ.')
     })
 
     test('has no coffee words, dollars, roast dates or decimal prices', async ({ page }) => {
