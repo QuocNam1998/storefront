@@ -724,6 +724,9 @@ test.describe('R5, R7, R13, R25, R28, R29: orders are placed and read on the ser
 })
 
 test.describe('three-product-store: the store once it sells three products', () => {
+  // loading.spec.ts runs next and reads the starting catalog without resetting it.
+  test.afterAll(resetDatabase)
+
   const PRODUCTS = [
     ['Soda chanh', 'nuoc-uong', 'Nước uống', 'soda-chanh'],
     ['Dừa tươi', 'trai-cay', 'Trái cây', 'dua-tuoi'],
