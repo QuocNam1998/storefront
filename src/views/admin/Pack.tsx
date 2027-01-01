@@ -4,13 +4,14 @@ import { ChevronLeft } from 'lucide-react'
 import Link from 'next/link'
 import { useRef, useState, type FormEvent } from 'react'
 import { SaveRow } from '@/components/admin/AdminControls'
+import { UnsavedNotice } from '@/components/admin/UnsavedNotice'
 import { useSave } from '@/components/admin/useSave'
 import { ErrorText, Field } from '@/components/FormField'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { savePackForm } from '@/lib/admin-actions'
-import { UNITS, type PackField, type PackForm } from '@/lib/admin-forms'
+import { isChanged, UNITS, type PackField, type PackForm } from '@/lib/admin-forms'
 
 const UNIT_TEXT: Record<(typeof UNITS)[number], string> = { g: 'Gam (g)', ml: 'Mililít (ml)', item: 'Đếm theo cái, cuộn…' }
 
@@ -52,6 +53,7 @@ export function AdminPack({ product, pack }: Props) {
   const [id, setId] = useState(pack.id)
   const [title, setTitle] = useState(pack.id === null ? 'Thêm gói' : pack.form.label)
   const [form, setForm] = useState(pack.form)
+  const [savedForm, setSavedForm] = useState(pack.form)
   const { pending, errors, message, save } = useSave<PackField>(formRef)
 
   const set = (key: Exclude<keyof PackForm, 'forSale'>) => (value: string) => setForm((f) => ({ ...f, [key]: value }))
@@ -61,6 +63,7 @@ export function AdminPack({ product, pack }: Props) {
     save(
       () => savePackForm(product.id, id, form),
       (saved) => {
+        setSavedForm(form)
         setTitle(form.label.trim())
         // A pack just added stays on this page, which is now its edit page.
         if (id === null) {
@@ -110,6 +113,7 @@ export function AdminPack({ product, pack }: Props) {
         </div>
         <SaveRow pending={pending} message={message} />
       </form>
+      <UnsavedNotice unsaved={isChanged(form, savedForm)} />
     </div>
   )
 }

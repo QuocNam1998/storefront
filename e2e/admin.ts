@@ -41,6 +41,12 @@ export async function signIn(page: Page, next = '/admin') {
   await expect(page).toHaveURL(next)
 }
 
+/** The admin header's link to the store. */
+export const storeLink = (page: Page) => page.getByRole('banner').getByRole('link', { name: 'Quản lý cửa hàng' })
+
+/** The notice that asks before leaving unsaved changes. */
+export const unsavedNotice = (page: Page) => page.getByRole('alertdialog', { name: 'Bạn chưa lưu thay đổi' })
+
 /** Lets every page of this browser load the photos the store has saved, which the stand-in photo store holds. */
 export async function servePhotos(page: Page) {
   await page.context().route('**/photos/products/*', async (route) => {

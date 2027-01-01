@@ -29,18 +29,18 @@ No new dependency, and no decision another feature would need to read.
 | `src/views/admin/Product.tsx`, `src/views/admin/Pack.tsx` | Keep the last saved values and render `UnsavedNotice` |
 | `src/components/admin/UnsavedNotice.test.tsx` | New: the notice's rules |
 | `src/lib/admin-forms.test.ts` | `isChanged` |
-| `e2e/admin.spec.ts`, `e2e/admin-database.spec.ts` | Browser tests below. Those that save go in the database file |
+| `e2e/admin.ts`, `e2e/admin.spec.ts`, `e2e/admin-database.spec.ts` | Browser tests below. Those that save go in the database file |
 | `docs/architecture.md` | Last step: the admin components row gains the title's link and `UnsavedNotice` |
 | `CHANGELOG.md`, `package.json` | A minor version, because Thy gets something new: 0.7.0, as the open PR for type-quantity takes 0.6.0 |
 
 ## Steps
 
-- [ ] **1. The title link** in `AdminChrome`, with its browser test (R1).
-- [ ] **2. The notice:** `UnsavedNotice` with its tests, and `data-leaves` on `Đăng xuất` (R3, R4, R5, R6).
-- [ ] **3. The forms:** `isChanged` with its test, and the notice in the product and pack forms (R2).
-- [ ] **4. Browser tests** for R2 to R7, as listed below.
-- [ ] **5. Visual check** with the storefront-ui skill at 412, 768 and 1280 px: the header, and the notice over a product form (R1, R7).
-- [ ] **6. Docs and version,** then the full checks.
+- [x] **1. The title link** in `AdminChrome`, with its browser test (R1).
+- [x] **2. The notice:** `UnsavedNotice` with its tests, and `data-leaves` on `Đăng xuất` (R3, R4, R5, R6).
+- [x] **3. The forms:** `isChanged` with its test, and the notice in the product and pack forms (R2).
+- [x] **4. Browser tests** for R2 to R7, as listed below.
+- [x] **5. Visual check** with the storefront-ui skill at 412, 768 and 1280 px: the header, and the notice over a product form (R1, R7).
+- [x] **6. Docs and version,** then the full checks.
 
 ## Tests
 

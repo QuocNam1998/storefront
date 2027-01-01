@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { TEST_ADMIN_PASSWORD } from '../db/db.mjs'
 import { expectAccessibleAtBothWidths } from './accessible'
-import { ADMIN_PAGES, ADMIN_SIZES, choosePhoto, photoSection, sharp, signIn } from './admin'
+import { ADMIN_PAGES, ADMIN_SIZES, choosePhoto, photoSection, sharp, signIn, storeLink, unsavedNotice } from './admin'
+import { tabTo } from './keyboard'
 import { ORDER, PAGES } from './seed'
 
 // Nothing here changes the database: signing in and out only changes this browser's cookies.
@@ -334,5 +335,138 @@ test.describe('R20, R22: categories', () => {
     await expect(page.getByRole('combobox', { name: 'Thuộc danh mục' })).toHaveText('Nước uống')
     await page.getByLabel('Tên danh mục').fill('Cà phê & ca cao')
     await expect(page.getByLabel('Đường dẫn')).toHaveValue('ca-phe-ca-cao')
+  })
+})
+
+test.describe('unsaved-product-notice: the title opens the store, and unsaved product changes ask first', () => {
+  const name = (page: Page) => page.getByLabel('Tên sản phẩm', { exact: true })
+  const answer = (page: Page, label: string) => unsavedNotice(page).getByRole('button', { name: label }).click()
+  const expectStore = async (page: Page) => {
+    await expect(page).toHaveURL('/')
+    await expect(page.getByRole('searchbox')).toBeVisible()
+  }
+
+  test('R1, R6: from a page with nothing unsaved, a changed category included, the title opens the store in the same tab, and Thy stays signed in', async ({ page }) => {
+    await signIn(page, '/admin/categories')
+    await storeLink(page).click()
+    await expectStore(page)
+    await page.goto('/admin')
+    await expect(page).toHaveURL('/admin')
+
+    await page.goto('/admin/categories/11')
+    await page.getByLabel('Tên danh mục').fill('Trà và cà phê')
+    await storeLink(page).click()
+    await expectStore(page)
+  })
+
+  test('R2: a product as it was opened, or typed back to it, asks nothing', async ({ page }) => {
+    await signIn(page, '/admin/products/9')
+    await name(page).fill('Đổi tên')
+    await name(page).fill('Nước suối tinh khiết')
+    await storeLink(page).click()
+    await expectStore(page)
+  })
+
+  test('R2: a new product’s name, a pack’s price, whether a pack is for sale and a chosen photo each ask', async ({ page }) => {
+    const photo = await sharp({ create: { width: 300, height: 200, channels: 3, background: '#2e7d32' } }).jpeg().toBuffer()
+    await signIn(page)
+    for (const [path, change] of [
+      ['/admin/products/new', () => name(page).fill('Trà ô long')],
+      ['/admin/products/9/packs/11', () => page.getByLabel('Giá (₫)', { exact: true }).fill('6.000')],
+      ['/admin/products/9/packs/11', () => page.getByRole('checkbox', { name: 'Đang bán trong cửa hàng' }).uncheck()],
+      ['/admin/products/9', () => choosePhoto(page, photo)],
+    ] as const) {
+      await page.goto(path)
+      await change()
+      if (path === '/admin/products/9') await expect(photoSection(page).getByRole('status')).toHaveText('Ảnh mới, chưa lưu.')
+      await storeLink(page).click()
+      await expect(unsavedNotice(page), path).toContainText('Nếu rời trang này, các thay đổi của sản phẩm sẽ mất.')
+      await answer(page, 'Rời đi')
+      await expectStore(page)
+    }
+  })
+
+  test('R3, R4: every link and Đăng xuất ask, Ở lại keeps the typing and gives focus back, and Rời đi goes there', async ({ page }) => {
+    await signIn(page, '/admin/products/9')
+    const main = page.getByRole('main')
+    await name(page).fill('Đổi tên')
+    const signOut = page.getByRole('button', { name: 'Đăng xuất' })
+    for (const control of [
+      storeLink(page),
+      page.getByRole('navigation', { name: 'Quản lý' }).getByRole('link', { name: 'Đơn hàng' }),
+      main.getByRole('link', { name: 'Sản phẩm', exact: true }),
+      main.getByRole('link', { name: 'Lốc 6 chai' }),
+      signOut,
+    ]) {
+      await control.click()
+      await answer(page, 'Ở lại')
+      await expect(unsavedNotice(page)).toHaveCount(0)
+      await expect(control).toBeFocused()
+      await expect(page).toHaveURL('/admin/products/9')
+      await expect(name(page)).toHaveValue('Đổi tên')
+    }
+
+    await main.getByRole('link', { name: 'Lốc 6 chai' }).click()
+    await answer(page, 'Rời đi')
+    await expect(page).toHaveURL('/admin/products/9/packs/12')
+    // The dropped change is gone, and a page with nothing unsaved asks nothing.
+    await main.getByRole('link', { name: 'Nước suối tinh khiết' }).click()
+    await expect(name(page)).toHaveValue('Nước suối tinh khiết')
+
+    await name(page).fill('Đổi tên')
+    await signOut.click()
+    await answer(page, 'Rời đi')
+    await expect(page).toHaveURL('/admin/sign-in')
+  })
+
+  test('R4, R5: a reload has the browser ask only with something unsaved, and Rời đi to the store doesn’t ask twice', async ({ page }) => {
+    const asked: string[] = []
+    page.on('dialog', async (dialog) => {
+      asked.push(dialog.type())
+      await dialog.accept()
+    })
+    await signIn(page, '/admin/products/9')
+    await page.reload()
+    expect(asked).toEqual([])
+    await name(page).fill('Đổi tên')
+    await page.reload()
+    expect(asked).toEqual(['beforeunload'])
+
+    await name(page).fill('Đổi tên')
+    await storeLink(page).click()
+    await answer(page, 'Rời đi')
+    await expectStore(page)
+    expect(asked).toEqual(['beforeunload'])
+  })
+
+  test('R6: the title opened in a new tab asks nothing and leaves the form as it was', async ({ page }) => {
+    await signIn(page, '/admin/products/9')
+    await name(page).fill('Đổi tên')
+    const opened = page.context().waitForEvent('page')
+    await storeLink(page).click({ modifiers: ['ControlOrMeta'] })
+    await expectStore(await opened)
+    await expect(unsavedNotice(page)).toHaveCount(0)
+    await expect(name(page)).toHaveValue('Đổi tên')
+  })
+
+  test('R7: from the keyboard alone, the notice opens on Ở lại, closes with Esc and leaves, and it fits both widths, passes axe and logs nothing', async ({ page }) => {
+    const problems: string[] = []
+    page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(m.text()))
+    await signIn(page, '/admin/products/9')
+    await tabTo(page, name(page))
+    await page.keyboard.type(' mới')
+    await tabTo(page, storeLink(page))
+    await page.keyboard.press('Enter')
+    await expect(unsavedNotice(page).getByRole('button', { name: 'Ở lại' })).toBeFocused()
+    await expectAccessibleAtBothWidths(page, ADMIN_SIZES)
+    await page.keyboard.press('Escape')
+    await expect(unsavedNotice(page)).toHaveCount(0)
+    await expect(storeLink(page)).toBeFocused()
+
+    await page.keyboard.press('Enter')
+    await tabTo(page, unsavedNotice(page).getByRole('button', { name: 'Rời đi' }))
+    await page.keyboard.press('Enter')
+    await expectStore(page)
+    expect(problems).toEqual([])
   })
 })
