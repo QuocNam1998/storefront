@@ -12,7 +12,7 @@ All the steppers are one component, `QuantityStepper`, so the field goes there a
 
 **Limits.** Stock is the only one left, so `MAX_QTY` and `lineLimit` go, and their callers use `pack.stock` ([decision 0016](../../decisions/0016-stock-is-the-only-quantity-limit.md)). The same 99 is also in the server's `changeCart`, in the SQL of `setLine` and `moveOldCart`, and in the check on `cart_items.qty`, which a migration loosens to 1 or more. A cart saved in the browser by the old store could never hold more than 99, so `isOldLine` keeps that bound as its own number.
 
-`onChange` gets the number as typed. Both receivers already lower it to the limit: `change` in `src/store/cart.tsx`, and `ProductPage` when it works out `qty`. Cart lines and tiles already show the stock message when a line holds all the stock. `ProductPage` shows it only when the cart holds all the stock, so it gets one more case: the wanted quantity is above what's left (R5).
+`onChange` gets the number as typed. Both receivers already lower it to the limit: `change` in `src/store/cart.tsx`, and `ProductPage` when it works out `qty`. Cart lines and tiles already show the stock message when a line holds all the stock. `ProductPage` shows it only when the cart holds all the stock, so it gets one more case: the wanted quantity is above what's left (R5). − needs no code of its own: it takes one off the number shown, which is already the lowered one, and that goes through the same `onChange`, which also brings a line above stock down to it.
 
 **Stock on the product page.** The line that shows `STOCK_TEXT` today also shows `Còn N trong kho` when there is any (R10). The page already has the chosen pack's `stock`. Tiles keep using `STOCK_TEXT` alone.
 
@@ -61,7 +61,7 @@ No new component, prop, token or dependency. `QuantityStepper`'s `max` loses its
 | R2 | `QuantityStepper.test.tsx`: letters, `-` and `,` are ignored, `inputmode` is `numeric`. `browse.spec.ts`: typing replaces the number, and on the phone project the field's text is at least 16 px, the size below which iPhones zoom in |
 | R3 | `QuantityStepper.test.tsx`: no change while typing, one on Enter, one on blur, none twice. `browse.spec.ts`: the add button's price follows |
 | R4 | `browse.spec.ts`: type, then press `Thêm vào giỏ` at once. The same with `Mua ngay` |
-| R5 | `database.spec.ts`: 5 left on a cart line, a tile and the product page, and 3 of 5 already in the cart |
+| R5 | `database.spec.ts`: 5 left on a cart line, a tile and the product page, and 3 of 5 already in the cart. − after a lowered number, − straight after typing, and − on a line and a tile of 8 with 5 left. `QuantityStepper.test.tsx`: − stops at `min` |
 | R6 | `QuantityStepper.test.tsx`: empty and 0. `ProductTile.test.tsx`: 0 removes the line, focus goes to the add button, and isn't pulled back from another control |
 | R7 | `database.spec.ts`, beside the refused-change test: the number goes back and the message shows. `maintenance-database.spec.ts`: typing opens the maintenance page |
 | R8 | `browse.spec.ts`: Tab order, focus kept after Enter, Escape in the drawer. The visual check covers the ring |
