@@ -26,7 +26,7 @@ It changes these:
 
 - **integrate-real-service R3** (the store starts with 24 products for sale): a new database now ends with three for sale and 23 hidden (R1, R2).
 - **integrate-real-service R4 and implement-admin-feature R24** (a new category or subcategory shows on the next page load): it now shows once it has a product for sale (R5).
-- **nextjs-migration**'s rule that the store description is kept word for word: the text changes (R7).
+- **nextjs-migration R3** (every page keeps the store description) and **ui-redesign R4** (the search box's placeholder): both texts change (R7).
 
 - **R1.** The store sells exactly these products, in this order:
 
