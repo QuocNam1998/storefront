@@ -4,7 +4,7 @@ Spec: [spec.md](spec.md)
 
 ## Approach
 
-**The catalog** changes in a migration, `0006_three_products.sql`. It deletes 23 of the 24 opening products by id, because names and slugs can be edited in the admin pages and ids can't. Then it deletes the opening categories left empty, and adds two store categories, two subcategories, two products and two packs. Vercel's build applies each migration once, so the live store changes on release and later edits in the admin pages stay (R3). The tables already do the rest ([decision 0009](../../decisions/0009-store-tables.md)): deleting a product deletes its packs and cart lines, while past orders keep their copied lines (R4, R9).
+**The catalog** changes in a migration, `0006_three_products.sql`. It deletes 23 of the 24 opening products by id, because names and slugs can be edited in the admin pages and ids can't. Then it deletes the opening categories left empty, and adds two store categories, two subcategories, two products and two packs. Vercel's build applies each migration once, so the live store changes on release and later edits in the admin pages stay (R3). The tables already do the rest ([decision 0009](../../../decisions/0009-store-tables.md)): deleting a product deletes its packs and cart lines, while past orders keep their copied lines (R4, R9).
 
 **Empty categories** are left out in `getCatalog()` in `src/lib/db.ts`, the one place every store page reads categories from. It keeps the subcategories some product for sale belongs to, then the categories with any left. Links, filters, search suggestions and the category page's not found follow from that (R5). The admin pages use `listCategories()`, so they still show all.
 
