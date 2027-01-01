@@ -48,7 +48,7 @@ Product tiles add a product's first pack straight from the grid and turn into a 
 ```
 src/
   data/catalog.ts         the catalog's types, category colors and icons, and lookups
-  store/cart.tsx          cart context over the server's cart (one pack per line, up to 99 and the stock)
+  store/cart.tsx          cart context over the server's cart (one pack per line, up to the stock)
   lib/db.ts               the Postgres client and the catalog read
   lib/carts.ts            the shopper's cart on the server
   lib/orders.ts           placing orders in one transaction, and reading them by link

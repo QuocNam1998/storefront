@@ -6,12 +6,13 @@ import { moveOldCart, readCart, setLine, type CartLine, type OldCartLine } from 
 import { EMPTY, validate, type Form } from '@/lib/checkout'
 import { isStoreOpen } from '@/lib/db'
 import { createOrder, type PlaceResult, type ShownPrice } from '@/lib/orders'
-import { MAX_QTY } from '@/lib/store'
 
 const SHOPPER_COOKIE = 'thy-shopper'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // Long enough that a cart is still there when the shopper comes back days or weeks later (R8).
 const ONE_YEAR_S = 60 * 60 * 24 * 365
+// The old store never let a line it saved in the browser go higher, so a line that does isn't one of its own.
+const OLD_MAX_QTY = 99
 
 /** The browser's random shopper id, if it has one yet. */
 async function savedShopperId(): Promise<string | null> {
@@ -35,7 +36,7 @@ async function shopperId(): Promise<string> {
 
 function isOldLine(line: unknown): line is OldCartLine {
   const l = line as Partial<OldCartLine> | null
-  return typeof l?.productId === 'string' && /^p\d{1,9}$/.test(l.productId) && typeof l.packId === 'string' && Number.isInteger(l.qty) && Number(l.qty) >= 1 && Number(l.qty) <= MAX_QTY
+  return typeof l?.productId === 'string' && /^p\d{1,9}$/.test(l.productId) && typeof l.packId === 'string' && Number.isInteger(l.qty) && Number(l.qty) >= 1 && Number(l.qty) <= OLD_MAX_QTY
 }
 
 /**
@@ -58,7 +59,7 @@ export async function loadCart(oldCart?: unknown): Promise<{ lines: CartLine[]; 
  * closed nothing changes and the answer is 'closed' (implement-admin-feature R40).
  */
 export async function changeCart(packId: number, qty: number): Promise<CartLine[] | 'closed'> {
-  if (!Number.isInteger(packId) || !Number.isInteger(qty) || qty < 0 || qty > MAX_QTY) throw new Error('Not a cart change')
+  if (!Number.isInteger(packId) || !Number.isInteger(qty) || qty < 0) throw new Error('Not a cart change')
   if (!(await isStoreOpen())) return 'closed'
   const id = await shopperId()
   await setLine(id, packId, qty)
