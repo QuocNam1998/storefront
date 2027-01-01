@@ -29,7 +29,7 @@ This adds to grocery-store R15 and R16, ui-redesign R10, R11, R13 and R19, and i
 - **R6.** Leaving the field empty brings back the number it had, and the cart doesn't change. On the product page and on cart lines, 0 does the same, because − stops at 1 there and a line is removed with `Xoá`. On a tile, 0 takes the product out of the cart and brings back `Thêm vào giỏ`, as − does today, with focus on that button.
 - **R7.** If the server refuses the change, or the store is closed, the same happens as when + is pressed: the number goes back and the message shows, or the maintenance page opens.
 - **R8.** The field can be reached with the keyboard between − and +, shows the green focus ring, and has a name screen readers can read. Pressing Enter keeps focus in the field, except for a 0 on a tile (R6). Pressing Escape in the cart drawer closes it, as today, and drops a number that hasn't taken effect yet.
-- **R9.** When the field isn't focused, each stepper keeps its size, colours, border and corners, and tiles still read `N trong giỏ` at desktop width. Nothing scrolls sideways at 390 px or 1366 px, and the accessibility checks pass.
+- **R9.** When the field isn't focused, each stepper keeps its size, colours, border and corners (on phones the number itself may be 16 px, so R2 holds), and tiles still read `N trong giỏ` at desktop width. Nothing scrolls sideways at 390 px or 1366 px, and the accessibility checks pass.
 
 ## Acceptance criteria
 
@@ -50,7 +50,7 @@ This adds to grocery-store R15 and R16, ui-redesign R10, R11, R13 and R19, and i
 
 ## Open questions
 
-None left to answer before planning, once David approves these choices:
+None. Approved by David on 2027-01-01, for every stepper:
 
 - **Which steppers:** all of them (R1), since they share one control.
 - **When it takes effect:** on Enter or on leaving the field (R3).
