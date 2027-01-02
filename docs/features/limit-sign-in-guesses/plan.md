@@ -11,8 +11,8 @@ The limit is our own code: one small table, one new file and a few lines in `sig
 ```sql
 insert into sign_in_tries (ip) values (${ip})
 on conflict (ip) do update set
-  tries = case when sign_in_tries.started_at <= now() - interval '10 minutes' then 1 else sign_in_tries.tries + 1 end,
-  started_at = case when sign_in_tries.started_at <= now() - interval '10 minutes' then now() else sign_in_tries.started_at end,
+  tries = case when sign_in_tries.tries = 0 or sign_in_tries.started_at <= now() - interval '10 minutes' then 1 else sign_in_tries.tries + 1 end,
+  started_at = case when sign_in_tries.tries = 0 or sign_in_tries.started_at <= now() - interval '10 minutes' then now() else sign_in_tries.started_at end,
   last_tried_at = now()
 returning tries
 ```

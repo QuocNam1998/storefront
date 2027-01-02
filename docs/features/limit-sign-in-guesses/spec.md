@@ -31,7 +31,7 @@ This replaces "Wrong-password guessing: no limit for now" in implement-admin-fea
 - **R4.** A refused try stays on the sign-in page and says `Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 10 phút.` What was typed stays, and focus goes to the password field. The field isn't marked as wrong, because the password wasn't checked.
 - **R5.** A wrong password under the limit says `Sai mật khẩu.` and behaves as it does now. Signing in clears the count for that address, so Thy's occasional typos never add up.
 - **R6.** The message is announced by screen readers, and the page with it showing fits 412 px and 1280 px wide with no sideways scrolling and passes the accessibility checks.
-- **R7.** The database keeps one record for each internet address (the browser's public IP) that tried to sign in: the IP, its count of tries, when that count began, and when its latest try was, in UTC. Every try, right, wrong or refused, updates that IP's record instead of adding another. Signing in sets the count to 0. Records are never deleted for now. The passwords tried are never stored.
+- **R7.** The database keeps one record for each internet address (the browser's public IP) that tried to sign in: the IP, its count of tries, when that count began, and when its latest try was, in UTC. Every try made on the sign-in page, right, wrong or refused, updates that IP's record instead of adding another. Signing in sets the count to 0. Records are never deleted for now. The passwords tried are never stored.
 
 ## Acceptance criteria
 
