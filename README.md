@@ -1,6 +1,6 @@
 # Cửa hàng của Thy: a neighborhood grocery storefront
 
-A demo ecommerce site for a small Vietnamese grocery that sells snacks, water and drinks, and everyday essentials,
+A demo ecommerce site for a small Vietnamese grocery that sells fresh coconuts, lemon soda and flowers,
 built with Next.js 16, React 19, TypeScript, Tailwind CSS v4 and shadcn/ui, and deployed to Vercel. The whole interface is in Vietnamese, prices are in đồng,
 and orders are paid on delivery.
 The catalog, stock, carts and orders are kept in Postgres (Neon in production), read and written only by the server.
@@ -17,7 +17,7 @@ The catalog, stock, carts and orders are kept in Postgres (Neon in production), 
 pnpm install
 docker compose up -d            # local Postgres on port 5433, with a dev and a test database
 cp .env.example .env.local      # points pnpm dev at the local dev database; set ADMIN_PASSWORD there for /admin
-pnpm db:migrate                 # creates the tables and the starting catalog
+pnpm db:migrate                 # creates the tables and the catalog
 pnpm dev        # http://localhost:5173
 pnpm db:reset   # rebuild the local database from empty
 pnpm build      # type-check and production build
@@ -33,8 +33,8 @@ pnpm check      # all of the above in one go
 
 | Route | Page |
 | --- | --- |
-| `/` | Home: the 2-hour delivery promise and free-delivery rule, category tiles, this week's deals, a row per category |
-| `/c/:slug` | Category (`do-an-vat`, `nuoc-uong`, `nhu-yeu-pham`): subcategory filter, sort, in-stock only, all kept in the URL |
+| `/` | Home: the 2-hour delivery promise and free-delivery rule, the categories, and every product |
+| `/c/:slug` | Category (`nuoc-uong`, `trai-cay`, `lam-vuon-nong-trai`): subcategory filter, sort, in-stock only, all kept in the URL |
 | `/deals` | Every product with a pack on a deal |
 | `/search?q=` | Search that ignores accents and case, name matches first |
 | `/p/:slug` | Product page: pack choice, price and unit price, stock, quantity, similar products |
@@ -62,7 +62,7 @@ src/
   app/                    Next.js routes and layouts, a few lines each
   views/                  one page component per route
 db/
-  migrations/             the tables and the starting catalog, in plain SQL
+  migrations/             the tables and the catalog, in plain SQL
   db.mjs                  applies the migrations, or resets a local database
 ```
 

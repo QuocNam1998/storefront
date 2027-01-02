@@ -52,7 +52,8 @@ test('every page keeps the store title, description, icon and Vietnamese languag
     await page.goto(path)
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
     await expect(page).toHaveTitle(/Cửa hàng của Thy/)
-    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Đồ ăn vặt, nước uống và nhu yếu phẩm. Giao hàng trong 2 giờ.')
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Tạp hóa gần nhà. Giao hàng trong 2 giờ.')
+    await expect(page.locator('#site-search').first()).toHaveAttribute('placeholder', 'Tìm sản phẩm…')
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /\/favicon\.svg/)
   }
 })

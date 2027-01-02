@@ -21,3 +21,4 @@ Status: `spec` → `planned` → `in-progress` → `verified` → `done` (once i
 | type-quantity | done | david | [features/_archive/type-quantity/](_archive/type-quantity/) |
 | unsaved-product-notice | done | david | [features/_archive/unsaved-product-notice/](_archive/unsaved-product-notice/) |
 | limit-sign-in-guesses | planned | david | [features/limit-sign-in-guesses/](limit-sign-in-guesses/) |
+| three-product-store | done | david | [features/_archive/three-product-store/](_archive/three-product-store/) |

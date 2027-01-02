@@ -1,8 +1,13 @@
 // @vitest-environment node
+import { randomUUID } from 'node:crypto'
 import postgres from 'postgres'
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setLine, readCart } from '@/lib/carts'
+import { EMPTY } from '@/lib/checkout'
 import { getCatalog, isStoreOpen, setStoreOpen, sql } from '@/lib/db'
+import { createOrder, getOrder, setOrderStatus } from '@/lib/orders'
 import { formatPrice, stockLevel } from '@/lib/store'
+import { migrate, resetTestDatabase, TEST_DATABASE_URL } from '../../db/db.mjs'
 
 // Outside a request there's nothing to mark as rendered per request.
 vi.mock('next/server', () => ({ connection: async () => {} }))
@@ -169,6 +174,16 @@ describe('getCatalog', () => {
     expect(products.some((p) => p.slug === 'dau-goi')).toBe(false)
   })
 
+  it('leaves out a category or subcategory with nothing for sale, and keeps one whose products are sold out (three-product-store R5)', async () => {
+    const subcategoriesOf = async (slug: string) => (await getCatalog()).categories.find((c) => c.slug === slug)?.subcategories.map((s) => s.slug)
+    await sql`update products set hidden = true where slug in ('kem-danh-rang', 'tra-xanh-khong-duong')`
+    // Chăm sóc cá nhân keeps only Dầu gội, which is sold out. Trà has nothing left.
+    expect(await subcategoriesOf('nhu-yeu-pham')).toContain('cham-soc-ca-nhan')
+    expect(await subcategoriesOf('nuoc-uong')).toEqual(['nuoc-suoi', 'nuoc-co-ga', 'nuoc-ep-sua'])
+    await sql`update products set hidden = true where id <= 8`
+    expect(await subcategoriesOf('do-an-vat')).toBeUndefined()
+  })
+
   it('treats a pack sold by weight as not for sale (R26)', async () => {
     await sql`update product_variants set sold_by = 'weight' where sku = 'nuoc-suoi-tinh-khiet-loc-6-chai'`
     const { products } = await getCatalog()
@@ -211,5 +226,70 @@ describe('the store’s open state (implement-admin-feature R39)', () => {
   it('holds exactly one row', async () => {
     await expect(sql`insert into store_state (id, open) values (true, false)`).rejects.toMatchObject({ code: '23505' })
     await expect(sql`insert into store_state (id, open) values (false, false)`).rejects.toMatchObject({ code: '23514' })
+  })
+})
+
+describe('the three products the store sells (three-product-store)', () => {
+  beforeEach(resetTestDatabase)
+  // Other test files need the starting catalog.
+  afterAll(resetTestDatabase)
+
+  const release = () => migrate(TEST_DATABASE_URL)
+  const names = async (table: 'products' | 'categories') =>
+    (await sql<{ name: string }[]>`select name from ${sql(table)} order by position, id`).map((row) => row.name)
+  const packId = async (sku: string) => (await sql<{ id: number }[]>`select id from product_variants where sku = ${sku}`)[0].id
+
+  it('leaves three products with their packs and categories, and deletes the rest, renamed ones included (R1, R9)', async () => {
+    await sql`update products set name = 'Tên mới', slug = 'ten-moi' where slug = 'khoai-tay-chien-vi-tao-bien'`
+    const [soda] = (await getCatalog()).products.filter((p) => p.slug === 'soda-chanh')
+    await release()
+    const { categories, products } = await getCatalog()
+    expect(products[0]).toEqual(soda)
+    expect(products.map((p) => [p.name, p.categorySlug, p.subcategorySlug, p.packs.map((k) => `${k.label}: ${k.price}, ${k.stock}`)])).toEqual([
+      ['Soda chanh', 'nuoc-uong', 'nuoc-co-ga', ['Lon 330 ml: 10000, 100', 'Lốc 6 lon: 56000, 100']],
+      ['Dừa tươi', 'trai-cay', 'trai-cay-tuoi', ['1 quả: 20000, 100']],
+      ['Hoa tươi', 'lam-vuon-nong-trai', 'hoa-cay-canh', ['1 bó: 50000, 100']],
+    ])
+    expect(categories.map((c) => [c.name, c.subcategories.map((s) => s.name)])).toEqual([
+      ['Nước uống', ['Nước có ga']],
+      ['Trái cây', ['Trái cây tươi']],
+      ['Làm vườn & Nông trại', ['Hoa & cây cảnh']],
+    ])
+    expect(await names('products')).toHaveLength(3)
+    expect(await names('categories')).toHaveLength(6)
+    expect(await sql`select id from product_variants`).toHaveLength(4)
+  })
+
+  it('keeps a product added in the admin pages, with its category (R9)', async () => {
+    await sql`insert into products (category_id, name, slug, position) values (7, 'Kẹo dừa', 'keo-dua', 25)`
+    await release()
+    expect(await names('products')).toEqual(['Soda chanh', 'Kẹo dừa', 'Dừa tươi', 'Hoa tươi'])
+    expect(await names('categories')).toEqual(expect.arrayContaining(['Đồ ăn vặt', 'Kẹo']))
+    expect(await names('categories')).toHaveLength(8)
+  })
+
+  it('happens once, so a price changed afterwards stays (R3)', async () => {
+    await release()
+    await sql`update product_variants set price = 25000 where sku = 'dua-tuoi-1-qua'`
+    await release()
+    expect((await getCatalog()).products[1].packs[0].price).toBe(25000)
+  })
+
+  it('takes the deleted products out of carts, and leaves an order for one readable and able to be cancelled (R4, R9)', async () => {
+    const shopper = randomUUID()
+    const biscuits = await packId('banh-quy-bo-hop-454g')
+    await setLine(shopper, biscuits, 2)
+    const form = { ...EMPTY, name: 'Nguyễn Thị Lan', phone: '090 123 4567', street: '12 Lê Lợi', ward: 'Phường Bến Nghé', province: 'TP. Hồ Chí Minh' }
+    const placed = await createOrder(shopper, form, [{ packId: biscuits, price: 89000 }])
+    if (placed === 'closed' || !('code' in placed)) throw new Error('The order was not placed')
+    const before = await getOrder(placed.code)
+    await setLine(shopper, biscuits, 1)
+    await setLine(shopper, await packId('soda-chanh-lon-330ml'), 3)
+
+    await release()
+    expect((await readCart(shopper)).map((l) => [l.pack.label, l.qty])).toEqual([['Lon 330 ml', 3]])
+    const after = await getOrder(placed.code)
+    expect(after).toEqual(before)
+    expect((await setOrderStatus(after!.number, 'new', 'cancelled'))?.order.status).toBe('cancelled')
   })
 })
