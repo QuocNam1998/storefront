@@ -25,6 +25,7 @@ describe('the store tables', () => {
       'product_variants',
       'products',
       'schema_migrations',
+      'sign_in_tries',
       'store_state',
     ])
   })

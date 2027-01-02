@@ -20,4 +20,5 @@ Status: `spec` → `planned` → `in-progress` → `verified` → `done` (once i
 | 26-cart-load-taken-for-add | done | david | [features/_archive/26-cart-load-taken-for-add/](_archive/26-cart-load-taken-for-add/) |
 | type-quantity | done | david | [features/_archive/type-quantity/](_archive/type-quantity/) |
 | unsaved-product-notice | done | david | [features/_archive/unsaved-product-notice/](_archive/unsaved-product-notice/) |
+| limit-sign-in-guesses | done | david | [features/_archive/limit-sign-in-guesses/](_archive/limit-sign-in-guesses/) |
 | three-product-store | done | david | [features/_archive/three-product-store/](_archive/three-product-store/) |
