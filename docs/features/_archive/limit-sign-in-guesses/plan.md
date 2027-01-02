@@ -4,7 +4,7 @@ Spec: [spec.md](spec.md)
 
 ## Approach
 
-The limit is our own code: one small table, one new file and a few lines in `signIn` ([decision 0017](../../decisions/0017-sign-in-tries-counted-in-postgres.md)). No new dependency, and nothing to set in Vercel.
+The limit is our own code: one small table, one new file and a few lines in `signIn` ([decision 0017](../../../decisions/0017-sign-in-tries-counted-in-postgres.md)). No new dependency, and nothing to set in Vercel.
 
 **Counting.** `sign_in_tries` has a row per internet address. `countTry(ip)` adds the try and returns the count in a single statement, so tries sent together can't slip past:
 
