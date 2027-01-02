@@ -1,0 +1,38 @@
+# 0017. Sign-in tries are counted in Postgres
+
+- **Status:** proposed
+- **Date:** 2027-01-02
+- **Raised by:** limit-sign-in-guesses
+
+## Context
+
+[Decision 0012](0012-admin-sign-in-with-one-password.md) left password guessing unlimited, and noted that a limit would need its own store and a new decision. The server keeps nothing between requests except in Postgres, so the count has to live somewhere.
+
+David wants full control of the limit, so it should be in this repository (2027-01-02).
+
+Checked 2027-01-02 in Vercel's docs: Vercel sets the `x-forwarded-for` header to the visitor's address and overwrites whatever the visitor sent, to prevent faking it ([request headers](https://vercel.com/docs/headers/request-headers)). Visitors reach Vercel over IPv4 only ([DNS](https://vercel.com/docs/domains/working-with-dns)), so one address can't be swapped for millions of neighbors, as it could with IPv6.
+
+## Decision
+
+- **One small table, `sign_in_tries`,** holds a row per internet address: how many tries, and when the first one was.
+- **Each try is counted before the password is checked,** in one SQL statement that adds the try and returns the count. Tries sent at the same moment are each counted, so sending many at once doesn't get past the limit.
+- **Over 10 in 10 minutes, the password isn't checked at all.** The 10 minutes run from the first try, and tries made while blocked don't extend them.
+- **Signing in clears the address's row,** so only wrong passwords add up. It also deletes every row older than 10 minutes, so no cleanup job is needed.
+- **The check is inside `signIn` itself,** so it holds whichever page's address the try is sent to. A try that Next.js passed on from another page (`x-action-forwarded`) is refused outright: Next.js sends it as a new request (`createForwardedActionResponse` in `next/dist/server/app-render/action-handler.js`), so its address could be the server's.
+- **It adds to 0012 and doesn't replace it.** The password, the cookie and `requireAdmin()` are unchanged.
+
+## Alternatives considered
+
+- **A rate-limit rule in Vercel's Firewall:** no code or table, and refused tries never reach the site. But it lives in Vercel's settings, where the repository's tests can't see it, it counts right passwords too, it counts separately in each Vercel region, and renaming `signIn` would silently turn it off. This was the first draft of this decision, changed at David's request.
+- **A counter in Redis:** one more service for one number.
+- **Counting in the server's memory:** each server instance counts separately and forgets when it stops.
+- **One limit for all addresses together:** anyone could lock Thy out by guessing wrong.
+
+## Consequences
+
+- The limit is code: it's reviewed, tested and changed like the rest, and works the same on any computer.
+- Every try, refused ones included, is one small write to the database. Loading a store page already reads the database, so this opens no new way to overload it.
+- Signing in now needs the database. The admin pages already do.
+- The database holds the internet addresses that tried to sign in, until the next successful sign-in after their 10 minutes. Nothing else is stored with them, and never the password tried.
+- The limit trusts `x-forwarded-for`, which is safe only where the host overwrites it. Moving off Vercel, or putting a proxy in front, means checking this again.
+- Someone with many addresses gets 10 tries from each, so the password must still be long and random.
