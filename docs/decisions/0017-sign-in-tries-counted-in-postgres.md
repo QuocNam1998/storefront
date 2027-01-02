@@ -14,10 +14,10 @@ Checked 2027-01-02 in Vercel's docs: Vercel sets the `x-forwarded-for` header to
 
 ## Decision
 
-- **One small table, `sign_in_tries`,** holds a row per internet address: the IP, how many tries, and when the first one was.
+- **One small table, `sign_in_tries`,** holds one row per internet address: the IP, its count of tries, when that count began (`started_at`) and its latest try (`last_tried_at`), both in UTC. Each try overwrites the IP's row.
 - **Each try is counted before the password is checked,** in one SQL statement that adds the try and returns the count. Tries sent at the same moment are each counted, so sending many at once doesn't get past the limit.
 - **Over 5 in 10 minutes, the password isn't checked at all.** The 10 minutes run from the first try, and tries made while blocked don't extend them.
-- **Signing in sets the IP's count to 0 and keeps the row,** so only wrong passwords add up and the IP stays on record. It also deletes every row more than 30 days old, so no cleanup job is needed.
+- **Signing in sets the IP's count to 0 and keeps the row,** so only wrong passwords add up. Rows are never deleted for now, at David's request, so the table is also a record of which IPs tried and when they last did.
 - **The check is inside `signIn` itself,** so it holds whichever page's address the try is sent to. A try that Next.js passed on from another page (`x-action-forwarded`) is refused outright: Next.js sends it as a new request (`createForwardedActionResponse` in `next/dist/server/app-render/action-handler.js`), so its address could be the server's.
 - **It adds to 0012 and doesn't replace it.** The password, the cookie and `requireAdmin()` are unchanged.
 
@@ -33,6 +33,6 @@ Checked 2027-01-02 in Vercel's docs: Vercel sets the `x-forwarded-for` header to
 - The limit is code: it's reviewed, tested and changed like the rest, and works the same on any computer.
 - Every try, refused ones included, is one small write to the database. Loading a store page already reads the database, so this opens no new way to overload it.
 - Signing in now needs the database. The admin pages already do.
-- The database keeps the IPs that tried to sign in for about 30 days, so David can see them in Neon. An IP is personal data, so it isn't kept longer than it's useful. The password tried is never stored.
+- The database keeps every IP that tried to sign in, with no end date. An IP is personal data and the table only grows, so a later decision may set how long to keep them. The password tried is never stored.
 - The limit trusts `x-forwarded-for`, which is safe only where the host overwrites it. Moving off Vercel, or putting a proxy in front, means checking this again.
 - Someone with many addresses gets 5 tries from each, so the password must still be long and random.

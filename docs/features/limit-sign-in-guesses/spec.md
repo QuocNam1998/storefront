@@ -31,7 +31,7 @@ This replaces "Wrong-password guessing: no limit for now" in implement-admin-fea
 - **R4.** A refused try stays on the sign-in page and says `Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 10 phút.` What was typed stays, and focus goes to the password field. The field isn't marked as wrong, because the password wasn't checked.
 - **R5.** A wrong password under the limit says `Sai mật khẩu.` and behaves as it does now. Signing in clears the count for that address, so Thy's occasional typos never add up.
 - **R6.** The message is announced by screen readers, and the page with it showing fits 412 px and 1280 px wide with no sideways scrolling and passes the accessibility checks.
-- **R7.** The database keeps a record for each internet address (the browser's public IP) that tried to sign in: the IP, how many tries it has made since it last signed in or its 10 minutes last started, and when those began. Signing in sets the count to 0 and the time to that sign-in, and keeps the IP. A record more than 30 days old is deleted at the next successful sign-in from anywhere. The passwords tried are never stored.
+- **R7.** The database keeps one record for each internet address (the browser's public IP) that tried to sign in: the IP, its count of tries, when that count began, and when its latest try was, in UTC. Every try, right, wrong or refused, updates that IP's record instead of adding another. Signing in sets the count to 0. Records are never deleted for now. The passwords tried are never stored.
 
 ## Acceptance criteria
 
@@ -41,7 +41,7 @@ This replaces "Wrong-password guessing: no limit for now" in implement-admin-fea
 - **R4:** Given a blocked address, when I press `Đăng nhập`, then the message shows, my typing is still there, and the field has focus and isn't marked wrong.
 - **R5:** Given 4 wrong passwords, when I sign in with the right one and sign out, then I can enter 5 wrong ones again before I'm blocked.
 - **R6:** Given the message at 412 px and 1280 px, then nothing scrolls sideways, and the accessibility checks report no violations.
-- **R7:** Given 3 wrong passwords from one IP, then the database has that IP with 3 tries and when they began. When the right one follows, then it still has the IP, with 0 tries and the time of the sign-in. Given records 29 and 31 days old, when someone signs in, then only the 31-day-old one is gone.
+- **R7:** Given 3 wrong passwords from one IP, then the database has one record for it, with 3 tries and the time of the third in UTC. When a refused try or the right password follows, then it's still one record, with the time of that latest try, and after the right one the count is 0. Given a record from months ago, when someone signs in, then it's still there.
 
 ## Open questions
 
@@ -49,4 +49,4 @@ None. Choices made from David's requests, to confirm with this spec:
 
 - **"By hand" means in our own code,** instead of Vercel's Firewall.
 - **The numbers:** 5 wrong passwords (David, 2027-01-02), 10 minutes.
-- **How the IPs are kept:** one record per IP, for 30 days, seen in Neon's table view. There's no admin page for them (R7).
+- **How the IPs are kept:** one record per IP, showing its latest try, and never deleted for now (David, 2027-01-02). They're seen in Neon's table view. There's no admin page for them (R7).
