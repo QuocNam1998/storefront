@@ -1,6 +1,6 @@
 # 0017. Sign-in tries are counted in Postgres
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2027-01-02
 - **Raised by:** limit-sign-in-guesses
 

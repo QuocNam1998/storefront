@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2027-01-02
+
+### Security
+
+- Five wrong admin passwords from one internet address within 10 minutes block sign-in from it until the 10 minutes end, and the sign-in page says to wait. The store, and browsers already signed in, aren't affected.
+- The database keeps the IP and the time of the latest try of everyone who tried to sign in to the admin pages.
+
 ## [0.8.0] - 2027-01-01
 
 ### Added

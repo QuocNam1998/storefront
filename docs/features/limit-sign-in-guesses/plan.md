@@ -35,6 +35,7 @@ returning tries
 | `src/lib/admin-actions.ts` | `signIn` counts first, and can answer `'blocked'` |
 | `src/views/admin/SignIn.tsx` | Shows the message for a blocked try |
 | `src/lib/sign-in-tries.test.ts` | New: the counting rules |
+| `src/lib/db.test.ts` | Its list of tables gains the new one |
 | `e2e/admin-database.spec.ts` | Browser tests below. They go here because they change data |
 | `README.md` | Admin pages section: the limit, where to see the IPs, and how to unblock one |
 | `docs/architecture.md` | Last step: the database, admin sign-in and admin actions rows |
@@ -42,12 +43,12 @@ returning tries
 
 ## Steps
 
-- [ ] **1. Counting:** the migration and `sign-in-tries.ts`, with unit tests (R1, R2, R5, R7).
-- [ ] **2. The check in `signIn`** (R1, R2, R3, R5).
-- [ ] **3. The message** in `SignIn` (R4).
-- [ ] **4. Browser tests** for R1 to R6.
-- [ ] **5. Visual check** with the storefront-ui skill at 412 and 1280 px (R6).
-- [ ] **6. Docs and version,** then the full checks.
+- [x] **1. Counting:** the migration and `sign-in-tries.ts`, with unit tests (R1, R2, R5, R7).
+- [x] **2. The check in `signIn`** (R1, R2, R3, R5).
+- [x] **3. The message** in `SignIn` (R4).
+- [x] **4. Browser tests** for R1 to R6.
+- [x] **5. Visual check** with the storefront-ui skill at 412 and 1280 px (R6).
+- [x] **6. Docs and version,** then the full checks.
 
 Steps 1 to 3 are the whole feature, each small enough to read in one sitting.
 

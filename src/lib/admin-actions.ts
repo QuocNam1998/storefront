@@ -1,6 +1,6 @@
 'use server'
 
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import {
   CATEGORY_FIELDS,
@@ -18,6 +18,7 @@ import { deleteCategory, listCategories, orderCategories, saveCategory, type Adm
 import { setStoreOpen } from '@/lib/db'
 import { setOrderStatus, type Order } from '@/lib/orders'
 import { orderPacks, savePack, saveProduct, setProductHidden, type AdminPack } from '@/lib/products'
+import { clearTries, countTry } from '@/lib/sign-in-tries'
 import { ORDER_STATUS, type OrderStatus } from '@/lib/store'
 
 // Every action here but signIn calls requireAdmin() first (decision 0012).
@@ -28,9 +29,19 @@ function pageAfterSignIn(next: unknown): string {
   return next
 }
 
-/** Signs this browser in for 7 days and opens the page that was asked for. A wrong password changes nothing (R2). */
-export async function signIn(password: unknown, next: unknown): Promise<'wrong'> {
+/**
+ * Signs this browser in for 7 days and opens the page that was asked for. A wrong password signs nothing in (R2). After
+ * too many wrong ones from the same IP, the password isn't checked at all (decision 0017).
+ */
+export async function signIn(password: unknown, next: unknown): Promise<'wrong' | 'blocked'> {
+  const sent = await headers()
+  // Sent to another page, which Next.js passes on as a request of its own, maybe with the server's IP. Our page never does this.
+  if (sent.has('x-action-forwarded')) return 'blocked'
+  // The browser's public IP. Vercel sets this header and drops any value the browser sent, so it can't be faked.
+  const ip = sent.get('x-forwarded-for') ?? 'unknown'
+  if (!(await countTry(ip))) return 'blocked'
   if (typeof password !== 'string' || !isPassword(password)) return 'wrong'
+  await clearTries(ip)
   const jar = await cookies()
   jar.set(ADMIN_COOKIE, newSession(), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: SESSION_S, path: '/admin' })
   redirect(pageAfterSignIn(next))

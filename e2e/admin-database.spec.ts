@@ -1039,3 +1039,83 @@ test.describe('admin-image-feature: product photos', () => {
     expect(await colors(preview(page), [[0.5, 0.5]])).toEqual(['green'])
   })
 })
+
+test.describe('limit-sign-in-guesses: too many wrong passwords from one IP', () => {
+  const IP = '203.0.113.5'
+  const BLOCKED = 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 10 phút.'
+  const password = (page: Page) => page.getByLabel('Mật khẩu', { exact: true })
+  const message = (page: Page) => page.locator('#password-error')
+  /** Sends the page's requests as if from this IP. Only possible off Vercel, which sets the header itself. */
+  const from = (page: Page, ip: string) => page.setExtraHTTPHeaders({ 'x-forwarded-for': ip })
+  const isSignedIn = async (page: Page) => (await page.context().cookies()).some((c) => c.name === 'thy-admin')
+
+  /** Uses up the 5 tries, leaving the sign-in page open. */
+  async function useUpTries(page: Page) {
+    await page.goto('/admin/sign-in')
+    for (let i = 1; i <= 5; i++) {
+      await password(page).fill(`sai-${i}`)
+      await password(page).press('Enter')
+      await expect(password(page)).toHaveValue('')
+      await expect(message(page)).toHaveText('Sai mật khẩu.')
+    }
+  }
+
+  test('R1, R4, R6: the 6th try is refused even with the right password, and the page says to wait', async ({ page }) => {
+    await from(page, IP)
+    await useUpTries(page)
+    await password(page).fill(TEST_ADMIN_PASSWORD)
+    await password(page).press('Enter')
+    await expect(message(page)).toHaveText(BLOCKED)
+    await expect(message(page)).toHaveRole('status')
+    await expect(password(page)).toHaveValue(TEST_ADMIN_PASSWORD)
+    await expect(password(page)).toBeFocused()
+    await expect(password(page)).not.toHaveAttribute('aria-invalid')
+    expect(await isSignedIn(page)).toBe(false)
+    await expectAccessibleAtBothWidths(page, ADMIN_SIZES)
+
+    await sql`update sign_in_tries set started_at = started_at - interval '10 minutes' where ip = ${IP}`
+    await password(page).press('Enter')
+    await expect(page).toHaveURL('/admin')
+  })
+
+  test('R3: the store, a browser already signed in and other IPs still work', async ({ page, browser }) => {
+    const signedIn = await browser.newPage()
+    await from(signedIn, IP)
+    await signIn(signedIn)
+    await from(page, IP)
+    await useUpTries(page)
+
+    await signedIn.goto('/admin/orders')
+    await expect(signedIn).toHaveURL('/admin/orders')
+    await signedIn.close()
+
+    await page.goto('/p/nuoc-suoi-tinh-khiet')
+    await page.getByRole('main').getByRole('button', { name: 'Thêm vào giỏ' }).first().click()
+    await expect.poll(async () => (await sql`select 1 from cart_items`).length).toBe(1)
+
+    await from(page, '203.0.113.6')
+    await signIn(page)
+  })
+
+  test('R2: the right password sent to another page’s address doesn’t sign in', async ({ page }) => {
+    await from(page, IP)
+    await page.goto('/admin/sign-in')
+    const sent = page.waitForRequest((request) => 'next-action' in request.headers())
+    await password(page).fill('sai-roi')
+    await password(page).press('Enter')
+    const action = (await sent).headers()['next-action']
+    await expect(message(page)).toHaveText('Sai mật khẩu.')
+
+    const send = (path: string) =>
+      page.request.post(path, {
+        headers: { 'next-action': action, 'content-type': 'text/plain;charset=UTF-8', origin: 'http://localhost:5173', 'x-forwarded-for': IP },
+        data: JSON.stringify([TEST_ADMIN_PASSWORD, '/admin']),
+        maxRedirects: 0,
+      })
+    await send('/')
+    expect(await isSignedIn(page)).toBe(false)
+    // The same request to the sign-in page does sign in, so it was the address that stopped it.
+    await send('/admin/sign-in')
+    expect(await isSignedIn(page)).toBe(true)
+  })
+})

@@ -73,6 +73,8 @@ The admin pages at `/admin` sign in with the password in `ADMIN_PASSWORD`. Witho
 - **Locally:** set `ADMIN_PASSWORD` in `.env.local`, then restart `pnpm dev`. The tests use their own password and don't need it.
 - **On Vercel:** set `ADMIN_PASSWORD` to a long password under the project's Settings → Environment Variables, for Production and Preview, then deploy again. Keep it out of the repository and out of `.env.local`.
 
+Five wrong passwords from one IP within 10 minutes block sign-in from that IP until the 10 minutes end. The `sign_in_tries` table has a row for each IP that tried, with its latest try in UTC. To see it on Vercel's database, open the table in Neon's console. To unblock an IP at once, delete its row there.
+
 Nothing in the store links to `/admin`, and search engines are told not to index it.
 
 ## Design
